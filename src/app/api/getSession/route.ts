@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { connectToDatabase } from "@/lib/db";
+import { connectToDatabase, sessionExpired } from "@/lib/db";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -23,7 +23,8 @@ export async function GET(req: NextRequest) {
     const result = await collection.findOne({ id: id });
 
     // An unknown link is a 404 the page can explain (FE27), not an empty 200.
-    if (!result?.settings?.data) {
+    // An expired link is gone too (FE2), even before the TTL index has removed it.
+    if (!result?.settings?.data || sessionExpired(result.date)) {
       return NextResponse.json(
         { status: "error", errorType: "sessionNotFound", message: "sessionNotFound" },
         { status: 404 }

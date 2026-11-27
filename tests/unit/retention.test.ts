@@ -43,7 +43,7 @@ describe("INF38: error records are kept for ERROR_RECORD_TTL_DAYS when it is set
 
   it("makes a TTL index on errors.date when set", async () => {
     const { db, created } = fakeDb();
-    await ensureIndexes(db, { ERROR_RECORD_TTL_DAYS: "30" });
+    await ensureIndexes(db, { ERROR_RECORD_TTL_DAYS: "30", SESSION_TTL_DAYS: "keep" });
     expect(created).toEqual([
       {
         collection: "errors",
@@ -53,10 +53,16 @@ describe("INF38: error records are kept for ERROR_RECORD_TTL_DAYS when it is set
     ]);
   });
 
-  it("keeps records as before when unset", async () => {
+  it("keeps records as before when unset; share links expire after 30 days (FE2)", async () => {
     const { db, created } = fakeDb();
     await ensureIndexes(db, {});
-    expect(created).toEqual([]);
+    expect(created).toEqual([
+      {
+        collection: "sessions",
+        key: { date: 1 },
+        options: { name: "date_ttl", expireAfterSeconds: 30 * 86_400 },
+      },
+    ]);
   });
 
   it("never makes an expiry of 0 seconds from a tiny number of days (review of M5)", async () => {

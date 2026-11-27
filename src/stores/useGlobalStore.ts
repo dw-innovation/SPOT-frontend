@@ -2,7 +2,6 @@ import { create } from "zustand";
 
 import { trackError } from "@/lib/apiServices";
 import { compactSpotQuery } from "@/lib/errorRecord";
-import { saveSessionStores } from "@/lib/hooks/useSaveSession";
 import useSpotQueryStore from "@/stores/useSpotQueryStore";
 import GlobalStoreInterface, {
   DIALOG_NAMES,
@@ -84,14 +83,15 @@ const useGlobalStore = create<GlobalStoreInterface>((set) => ({
   setError: async (type, details) => {
     set({ isError: true, errorType: type, errorDetail: details?.message ?? "" });
     const { naturalLanguageSentence, spotQuery } = useSpotQueryStore.getState();
-    const sessionLink = await saveSessionStores().catch(() => undefined);
+    // No share link is made for an error any more (FE2): it stored the
+    // prompt and the area for anyone with the link. The report keeps the
+    // search (summarised) and, with the user's agreement, the prompt.
     await trackError({
       errorType: type,
       severity: INFO_ERROR_TYPES.includes(type) ? "info" : "error",
       message: details?.message,
       stack: details?.stack,
       requestId: details?.requestId,
-      sessionLink,
       prompt: naturalLanguageSentence,
       // The area as a box and a hash: a whole outline made the report too
       // large for /api/trackError, and it was lost (INF29).

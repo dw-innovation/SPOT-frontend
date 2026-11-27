@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import shortUUID from "short-uuid";
 
+import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
 import { readJsonObject } from "@/lib/requestBody";
@@ -33,10 +34,13 @@ export async function POST(req: NextRequest) {
   const payload = body.data;
 
   // Construct the data object to be inserted into the database
+  // The owner (the pseudonymous user id) is kept with the session (FE2), and
+  // the link expires after SESSION_TTL_DAYS (30 by default).
   const data = {
     id: id,
     settings: payload,
     date: new Date(),
+    userId: anonymizeUser(session),
   };
 
   try {

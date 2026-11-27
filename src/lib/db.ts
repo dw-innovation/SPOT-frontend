@@ -54,12 +54,37 @@ export async function ensureTtlIndex(
   }
 }
 
+/**
+ * Days a share link (a saved session) works (FE2): 30 unless SESSION_TTL_DAYS
+ * says otherwise; "keep" (or "never", "off") keeps them, as before.
+ */
+export const DEFAULT_SESSION_TTL_DAYS = 30;
+
+export const sessionTtlDays = (env: Env = process.env): number | undefined => {
+  const raw = env.SESSION_TTL_DAYS?.trim().toLowerCase();
+  if (!raw) return DEFAULT_SESSION_TTL_DAYS;
+  if (["keep", "never", "off"].includes(raw)) return undefined;
+  return ttlDays("SESSION_TTL_DAYS", env) ?? DEFAULT_SESSION_TTL_DAYS;
+};
+
+/** Whether a stored session has expired (its link no longer works), by its save date. */
+export const sessionExpired = (
+  savedAt: Date | string | undefined,
+  now: Date = new Date(),
+  env: Env = process.env
+): boolean => {
+  const days = sessionTtlDays(env);
+  if (days === undefined || !savedAt) return false;
+  const saved = new Date(savedAt).getTime();
+  return Number.isFinite(saved) && now.getTime() - saved > days * 86_400_000;
+};
+
 // What each collection's retention setting deletes by (INF38, INF29, FE33).
 // Unset keeps the documents, as before: a decision for the team.
 export const RETENTION = [
   { setting: "ERROR_RECORD_TTL_DAYS", collection: "errors", field: "date" },
-  // A share link stops working when its session expires (INF29; FE2 decides
-  // the default and which links are made).
+  // A share link stops working when its session expires (INF29, FE2: 30 days
+  // by default, sessionTtlDays).
   { setting: "SESSION_TTL_DAYS", collection: "sessions", field: "date" },
   // The request log (FE33).
   { setting: "REQUEST_LOG_TTL_DAYS", collection: "requests", field: "date" },
@@ -87,7 +112,7 @@ export async function ensureIndexes(db: Db, env: Env = process.env): Promise<voi
     .catch((e) => console.error("ensureIndexes failed:", e));
 
   for (const { setting, collection, field } of RETENTION) {
-    const days = ttlDays(setting, env);
+    const days = setting === "SESSION_TTL_DAYS" ? sessionTtlDays(env) : ttlDays(setting, env);
     if (days === undefined) continue;
     await ensureTtlIndex(db, collection, field, days).catch((e) =>
       console.error(`${setting}: the TTL index on ${collection}.${field} failed:`, e)
