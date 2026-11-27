@@ -13,6 +13,7 @@ import { nlpModel } from "@/lib/nlpModel";
 import { readJsonObject } from "@/lib/requestBody";
 import { REQUEST_ID_HEADER, requestIdFrom } from "@/lib/requestContext";
 import { logRequest, readAnswer } from "@/lib/requestLog.server";
+import { serviceAuthHeaders } from "@/lib/serviceToken.server";
 import { ChatQuery } from "@/types/chatQuery";
 
 export const maxDuration = 60;
@@ -106,7 +107,9 @@ const transformWithChatApi = async (req: NextRequest) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-API-Key": process.env.SPOT_CHAT_API_KEY || "",
+        ...serviceAuthHeaders(),
+        // the older shared key, still sent when set (the chat accepts the token or the key)
+        ...(process.env.SPOT_CHAT_API_KEY ? { "X-API-Key": process.env.SPOT_CHAT_API_KEY } : {}),
         [REQUEST_ID_HEADER]: requestId,
       },
       body: JSON.stringify({ message: sentence, query, history }),

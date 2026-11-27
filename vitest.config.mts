@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/unit/**/*.test.ts"],
+    // the service token (FE1) is off in the tests unless one turns it on
+    env: { SERVICE_AUTH: "off" },
   },
 });

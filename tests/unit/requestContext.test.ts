@@ -93,7 +93,6 @@ describe("FE12: errors carry the prompt and one request id on both sides", () =>
     const response = await proxyUpstream({
       route: "/api/queryOSM",
       url: "http://query-api.invalid/run-spot-query",
-      token: null,
       body: QUERY,
       session: null,
       prompt: "cafes in Bonn",

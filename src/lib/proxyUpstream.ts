@@ -4,11 +4,11 @@ import { Session } from "next-auth";
 import { anonymizeUser } from "@/lib/anonymizeUser";
 import { persistErrorReport } from "@/lib/errorReporting.server";
 import { REQUEST_ID_HEADER } from "@/lib/requestContext";
+import { serviceAuthHeaders } from "@/lib/serviceToken.server";
 
 type ProxyArgs = {
   route: string;
   url: string;
-  token: string | null;
   body: unknown;
   session: Session | null;
   // Surfaced in the error document to make failures reproducible.
@@ -31,7 +31,6 @@ export const RECORDED_CLIENT_ERRORS = new Set(["imrInvalid", "unknownModel"]);
 export const proxyUpstream = async ({
   route,
   url,
-  token,
   body,
   session,
   prompt,
@@ -63,7 +62,7 @@ export const proxyUpstream = async ({
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
+        ...serviceAuthHeaders(),
         ...(requestId ? { [REQUEST_ID_HEADER]: requestId } : {}),
       },
       body: JSON.stringify(body),

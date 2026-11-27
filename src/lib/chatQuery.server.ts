@@ -1,6 +1,7 @@
 import pluralize from "pluralize";
 
 import { COLOUR_BUNDLES } from "@/lib/const/spotColours";
+import { serviceAuthHeaders } from "@/lib/serviceToken.server";
 import { ChatEntity, ChatProperty, ChatQuery } from "@/types/chatQuery";
 import { Edge, Filter, FilterNode, SpotQuery } from "@/types/spotQuery";
 
@@ -21,7 +22,9 @@ const TAG_SEARCH_URL =
 
 const searchTag = async (word: string): Promise<TagSearchResult[]> => {
   const params = new URLSearchParams({ word, limit: "1", detail: "false" });
-  const response = await fetch(`${TAG_SEARCH_URL}?${params}`);
+  const response = await fetch(`${TAG_SEARCH_URL}?${params}`, {
+    headers: serviceAuthHeaders(),
+  });
   if (!response.ok) {
     throw new Error(`Tag search failed for '${word}' (${response.status})`);
   }
