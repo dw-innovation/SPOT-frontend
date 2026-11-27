@@ -6,8 +6,9 @@ vi.mock("@/lib/db", () => ({
   connectToDatabase: async () => ({ collection: () => ({ findOne }) }),
 }));
 
-import { GET } from "../../src/app/api/getSession/route";
 import { getSession } from "@/lib/apiServices";
+
+import { GET } from "../../src/app/api/getSession/route";
 
 const request = (id: string) => new NextRequest(`http://localhost/api/getSession?id=${id}`);
 

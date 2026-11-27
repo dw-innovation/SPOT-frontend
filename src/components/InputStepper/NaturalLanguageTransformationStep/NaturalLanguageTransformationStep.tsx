@@ -3,11 +3,11 @@ import { useEffect } from "react";
 import { toast } from "react-toastify";
 
 import { errorReport } from "@/lib/apiErrors";
-import { transformQueryKey } from "@/lib/promptInput";
 import {
   fetchNLToSpotQueryTransformation,
   validateSpotQuery,
 } from "@/lib/apiServices";
+import { transformQueryKey } from "@/lib/promptInput";
 import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
 import useMapStore from "@/stores/useMapStore";

@@ -14,8 +14,8 @@ import { twMerge } from "tailwind-merge";
 
 import usePersistedStore from "@/stores/usePersistedStore";
 import useResultsStore from "@/stores/useResultsStore";
-import { Set as ResultSet } from "@/types/stores/ResultsStore.interface";
 import { Node, SpotQuery } from "@/types/spotQuery";
+import { Set as ResultSet } from "@/types/stores/ResultsStore.interface";
 
 import { summarizeResults } from "./results";
 import { assignSetColors } from "./setColors";
