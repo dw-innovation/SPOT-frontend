@@ -113,18 +113,12 @@ export const validateSpotQuery = async (
   return response.json();
 };
 
+// Through the app's server (FE22: /api/areas caches, paces and identifies
+// the lookups; the browser called Nominatim itself).
 const searchNominatim = async (q: string): Promise<NominatimPlace[]> => {
-  const params = new URLSearchParams({
-    q,
-    format: "json",
-    polygon_geojson: "1",
-    "accept-language": "en",
-    addressdetails: "1",
-  });
+  const params = new URLSearchParams({ q });
 
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_NOMINATIM_API}?${params}`
-  );
+  const response = await fetch(`/api/areas?${params}`);
   if (!response.ok) {
     throw new Error("Failed to fetch areas");
   }

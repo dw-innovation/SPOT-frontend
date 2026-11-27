@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fetchAreas } from "@/lib/apiServices";
+import { lookupAreas, resetAreaLookupForTests } from "@/lib/areaLookup.server";
 import {
   areaCandidates,
   followUpQuery,
@@ -84,11 +85,17 @@ describe("fetchAreas asks Nominatim with the address details", () => {
   });
 
   it("sends addressdetails=1 and makes the second lookup", async () => {
+    resetAreaLookupForTests();
     vi.stubEnv("NEXT_PUBLIC_NOMINATIM_API", "https://nominatim.example/search");
     const urls: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
+        // The browser asks the app's server, which asks Nominatim (FE22).
+        if (url.startsWith("/api/areas")) {
+          const asked = new URL(url, "http://app.example").searchParams.get("q") ?? "";
+          return Response.json(await lookupAreas(asked, { sleep: async () => undefined }));
+        }
         urls.push(url);
         const q = new URL(url).searchParams.get("q") ?? "";
         return new Response(JSON.stringify(ANSWERS[q] ?? []), { status: 200 });
