@@ -76,7 +76,7 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | Variable | Description |
 |----------|-------------|
 | `NLP_API` | Base URL of the [Central NLP API](https://github.com/dw-innovation/kid2-spot-central-nlp-api) (sentence → IMR). |
-| `NLP_MODEL` | Model key sent to the NLP API (e.g. `llmhub`, `t5`). |
+| `NLP_MODEL` | Model key sent to the NLP API (default `llmhub`, the only one it has; `t5` is gone and answered with a 400). |
 | `SPOT_CHAT_API` | Optional base URL of the [SPOT Chat API](https://github.com/dw-innovation/kid2-spot-chat). When set, it replaces `NLP_API` for sentence → query. |
 | `SPOT_CHAT_API_KEY` | `X-API-Key` for the SPOT Chat API. |
 | `SPOT_TAG_SEARCH_URL` | Tag search used to turn the chat API's entity names into OSM filters (default `https://tags.findthatspot.io/api/search`). |

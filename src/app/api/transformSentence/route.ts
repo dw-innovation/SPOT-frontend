@@ -9,6 +9,7 @@ import {
 } from "@/lib/chatQuery.server";
 import { createUpstreamRoute } from "@/lib/createUpstreamRoute";
 import { persistErrorReport } from "@/lib/errorReporting.server";
+import { nlpModel } from "@/lib/nlpModel";
 import { readJsonObject } from "@/lib/requestBody";
 import { REQUEST_ID_HEADER, requestIdFrom } from "@/lib/requestContext";
 import { ChatQuery } from "@/types/chatQuery";
@@ -25,7 +26,7 @@ const transformWithNlpApi = createUpstreamRoute({
     ...data,
     environment: process.env.ENVIRONMENT || "production",
     username: anonymizeUser(session),
-    model: process.env.NLP_MODEL || "t5",
+    model: nlpModel(),
   }),
   errorContext: (data) => ({
     prompt: typeof data.sentence === "string" ? data.sentence : undefined,
