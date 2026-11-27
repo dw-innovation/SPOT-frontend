@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { toast } from "react-toastify";
 
 import { errorReport } from "@/lib/apiErrors";
+import { transformQueryKey } from "@/lib/promptInput";
 import {
   fetchNLToSpotQueryTransformation,
   validateSpotQuery,
@@ -44,7 +45,7 @@ const NaturalLanguageTransformationStep = () => {
   const resetChat = useChatStore((state) => state.reset);
 
   const { data, error, isSuccess, isError } = useQuery({
-    queryKey: ["transformNLToSpotQuery", naturalLanguageSentence],
+    queryKey: transformQueryKey(naturalLanguageSentence),
     queryFn: () => fetchNLToSpotQueryTransformation(naturalLanguageSentence),
     enabled: !!naturalLanguageSentence,
     retry: false,
