@@ -48,12 +48,26 @@ export const updateSearchAreaName = (
   }
 };
 
+// The path of the node with this id. Ids are not positions: the NLP API
+// leaves out objects it finds no tags for, so ids can run 0, 2. Undefined
+// when no node has the id.
+const nodePath = (
+  spotQuery: SpotQuery,
+  nodeId: number,
+  pathString?: string
+): string | undefined => {
+  const index = spotQuery.nodes.findIndex((node) => node.id === nodeId);
+  if (index < 0) return undefined;
+  return pathString ? `nodes[${index}].${pathString}` : `nodes[${index}]`;
+};
+
 export const updateNodeDisplayName = (
   spotQuery: SpotQuery,
   nodeId: number,
   displayName: string
 ): SpotQuery => {
-  const fullPath = `nodes[${nodeId}].name`;
+  const fullPath = nodePath(spotQuery, nodeId, "name");
+  if (!fullPath) return spotQuery;
   const clonedSpotQuery = _.cloneDeep(spotQuery);
   _.set(clonedSpotQuery, fullPath, displayName);
 
@@ -66,7 +80,8 @@ export const addRuleOrGroup = (
   pathString: string,
   newObject: object
 ): SpotQuery => {
-  const fullPath = `nodes[${nodeId}].${pathString}`;
+  const fullPath = nodePath(spotQuery, nodeId, pathString);
+  if (!fullPath) return spotQuery;
   const clonedSpotQuery = _.cloneDeep(spotQuery);
 
   const arrayAtPath = _.get(clonedSpotQuery, fullPath);
@@ -85,8 +100,9 @@ export const removeRuleOrGroup = (
   nodeId: number,
   pathString: string
 ): SpotQuery => {
+  const fullPath = nodePath(spotQuery, nodeId, pathString);
+  if (!fullPath) return spotQuery;
   const clonedSpotQuery = _.cloneDeep(spotQuery);
-  const fullPath = `nodes[${nodeId}].${pathString}`;
 
   const pathArray = _.toPath(fullPath);
 
@@ -115,7 +131,8 @@ export const switchOperatorAtPath = (
   nodeId: number,
   pathString: string
 ): SpotQuery => {
-  const fullPath = `nodes[${nodeId}].${pathString}`;
+  const fullPath = nodePath(spotQuery, nodeId, pathString);
+  if (!fullPath) return spotQuery;
   const clonedSpotQuery = _.cloneDeep(spotQuery);
   const nodeToSwitch = _.get(clonedSpotQuery, fullPath);
 
@@ -149,7 +166,8 @@ export const updateRuleValue = (
   keyToUpdate: string,
   newValue: any
 ): SpotQuery => {
-  const fullPath = `nodes[${nodeId}].${pathString}.${keyToUpdate}`;
+  const fullPath = nodePath(spotQuery, nodeId, `${pathString}.${keyToUpdate}`);
+  if (!fullPath) return spotQuery;
   const clonedSpotQuery = _.cloneDeep(spotQuery);
   _.set(clonedSpotQuery, fullPath, newValue);
 
