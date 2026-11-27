@@ -40,7 +40,7 @@ const SaveSessionDialog = () => {
     sessionDescription: string
   ) => {
     if (sessions.find((session) => session.name === sessionName)) return;
-    trackAction("session", "save", sessionName);
+    trackAction("session", "save");
     try {
       const date = new Date();
 

@@ -68,7 +68,7 @@ const NamedArea = () => {
     setSearchAreaGeometry(suggestedAreas[0].geojson);
 
     if (suggestedAreas && suggestedAreas.length === 1) {
-      trackAction("inputStepper", "areaSet", displayName);
+      trackAction("inputStepper", "areaSet");
       const bounds = suggestedAreas[0].boundingbox.map((b) => parseFloat(b));
       setBounds([
         [bounds[0], bounds[2]],
@@ -124,7 +124,7 @@ const NamedArea = () => {
 
     if (!suggestion) return;
 
-    trackAction("inputStepper", "areaSet", suggestion.display_name);
+    trackAction("inputStepper", "areaSet");
     setSelectedAreaKey(value);
     setSurface(calculateSurface(suggestion.geojson));
 
