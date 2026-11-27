@@ -10,9 +10,10 @@ vi.mock("next-auth", () => ({
   getServerSession: vi.fn(async () => ({ user: { name: "Ann", email: "ann@example.org" } })),
 }));
 
+import { DEFAULT_SESSION_TTL_DAYS, sessionExpired, sessionTtlDays } from "@/lib/db";
+
 import { GET } from "../../src/app/api/getSession/route";
 import { POST } from "../../src/app/api/saveSession/route";
-import { DEFAULT_SESSION_TTL_DAYS, sessionExpired, sessionTtlDays } from "@/lib/db";
 
 const DAY = 86_400_000;
 

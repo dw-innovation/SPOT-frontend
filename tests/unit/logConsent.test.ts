@@ -14,11 +14,12 @@ const user = vi.hoisted(() => ({ session: { user: { name: "Ann", email: "ann@exa
 vi.mock("next-auth", () => ({ getServerSession: vi.fn(async () => user.session) }));
 vi.mock("next-auth/jwt", () => ({ getToken: vi.fn(async () => "session-token") }));
 
-import { GET as getConsent, POST as postConsent } from "../../src/app/api/consent/route";
-import { POST as transform } from "../../src/app/api/transformSentence/route";
 import { CONSENT_HEADER, CONSENT_VERSION, consentFromHeader, consentHeaderValue } from "@/lib/consent";
 import { persistErrorReport } from "@/lib/errorReporting.server";
 import { storesText } from "@/lib/requestLog.server";
+
+import { GET as getConsent, POST as postConsent } from "../../src/app/api/consent/route";
+import { POST as transform } from "../../src/app/api/transformSentence/route";
 
 const SENTENCE = "a cafe next to a park in Bonn";
 const IMR = {
