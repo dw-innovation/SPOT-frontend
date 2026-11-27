@@ -57,6 +57,9 @@ export async function ensureTtlIndex(
 // Unset keeps the documents, as before: a decision for the team.
 export const RETENTION = [
   { setting: "ERROR_RECORD_TTL_DAYS", collection: "errors", field: "date" },
+  // A share link stops working when its session expires (INF29; FE2 decides
+  // the default and which links are made).
+  { setting: "SESSION_TTL_DAYS", collection: "sessions", field: "date" },
 ] as const;
 
 // Create the indexes the analytics dashboard queries against, and the TTL

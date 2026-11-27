@@ -3,8 +3,10 @@ import { getServerSession } from "next-auth";
 import shortUUID from "short-uuid";
 
 import { authOptions } from "@/lib/auth";
-import { connectToDatabase } from "@/lib/db";
+import { connectToDatabase, ensureIndexes } from "@/lib/db";
 import { readJsonObject } from "@/lib/requestBody";
+
+const MAX_SESSION_BYTES = 1024 * 1024;
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -24,8 +26,9 @@ export async function POST(req: NextRequest) {
   // Generate a short UUID for the new session
   const id = shortUUID.generate();
 
-  // Parse the request payload
-  const body = await readJsonObject(req);
+  // Parse the request payload; a session is the stores' state with the area
+  // as a box, far below 1 MB (INF29: sessions grew without limit).
+  const body = await readJsonObject(req, { maxBytes: MAX_SESSION_BYTES });
   if (!body.ok) return body.response;
   const payload = body.data;
 
@@ -39,6 +42,7 @@ export async function POST(req: NextRequest) {
   try {
     // Connect to MongoDB and get the 'sessions' collection
     const db = await connectToDatabase();
+    await ensureIndexes(db);
     const collection = db.collection("sessions");
 
     // Insert the new session data into the database

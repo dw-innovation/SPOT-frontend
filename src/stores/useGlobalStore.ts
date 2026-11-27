@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { trackError } from "@/lib/apiServices";
+import { compactSpotQuery } from "@/lib/errorRecord";
 import { saveSessionStores } from "@/lib/hooks/useSaveSession";
 import useSpotQueryStore from "@/stores/useSpotQueryStore";
 import GlobalStoreInterface, {
@@ -92,7 +93,9 @@ const useGlobalStore = create<GlobalStoreInterface>((set) => ({
       requestId: details?.requestId,
       sessionLink,
       prompt: naturalLanguageSentence,
-      spotQuery,
+      // The area as a box and a hash: a whole outline made the report too
+      // large for /api/trackError, and it was lost (INF29).
+      spotQuery: compactSpotQuery(spotQuery),
     });
   },
   clearError: () => set({ isError: false, errorType: "", errorDetail: "" }),

@@ -5,13 +5,29 @@ import { NextResponse } from "next/server";
  * that was not JSON threw inside the route and became an unrecorded 500.
  */
 export const readJsonObject = async (
-  req: Request
+  req: Request,
+  { maxBytes }: { maxBytes?: number } = {}
 ): Promise<
   { ok: true; data: Record<string, unknown> } | { ok: false; response: NextResponse }
 > => {
   let data: unknown;
   try {
-    data = await req.json();
+    const text = await req.text();
+    // A body above the route's limit is refused before it is read (INF29).
+    if (maxBytes !== undefined && new TextEncoder().encode(text).length > maxBytes) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          {
+            status: "error",
+            errorType: "payloadTooLarge",
+            message: `payloadTooLarge: the request body is larger than ${maxBytes} bytes`,
+          },
+          { status: 413 }
+        ),
+      };
+    }
+    data = JSON.parse(text);
   } catch {
     data = undefined;
   }
