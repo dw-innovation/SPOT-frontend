@@ -6,3 +6,8 @@ allowBuilds:
 overrides:
   maplibre-gl: ^6.4.1
   "@maplibre/maplibre-gl-leaflet": ^0.1.4
+  # Vulnerable transitive versions (FE20); remove an entry once the package that needs it ships a fixed range.
+  sharp: ">=0.35.5"
+  shell-quote: ">=1.11.0"
+  follow-redirects: ">=1.16.2"
+  joi: ">=18.3.1"
