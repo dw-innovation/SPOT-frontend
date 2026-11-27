@@ -4,6 +4,7 @@ import { getToken } from "next-auth/jwt";
 
 import { authOptions } from "@/lib/auth";
 import { proxyUpstream } from "@/lib/proxyUpstream";
+import { requestIdFrom } from "@/lib/requestContext";
 
 type JsonBody = Record<string, unknown>;
 
@@ -50,6 +51,7 @@ export const createUpstreamRoute =
       return unauthenticated();
     }
 
+    const requestId = requestIdFrom(req.headers);
     const data: JsonBody = await req.json();
     const body = buildBody ? buildBody(data, session) : data;
 
@@ -61,6 +63,7 @@ export const createUpstreamRoute =
       token,
       body,
       session,
+      requestId,
       ...errorContext?.(data),
     });
   };

@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth";
 import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
 import { persistErrorReport } from "@/lib/errorReporting.server";
+import { cleanRequestId } from "@/lib/requestContext";
 import { ClientErrorPayload } from "@/types/errorReport";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
     sessionLink: payload.sessionLink ?? legacy.sessionLink,
     prompt: payload.prompt,
     spotQuery: payload.spotQuery,
+    requestId: cleanRequestId(payload.requestId),
     userId: anonymizeUser(session),
     userAgent: req.headers.get("user-agent") ?? undefined,
   });

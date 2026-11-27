@@ -89,6 +89,7 @@ const useGlobalStore = create<GlobalStoreInterface>((set) => ({
       severity: INFO_ERROR_TYPES.includes(type) ? "info" : "error",
       message: details?.message,
       stack: details?.stack,
+      requestId: details?.requestId,
       sessionLink,
       prompt: naturalLanguageSentence,
       spotQuery,

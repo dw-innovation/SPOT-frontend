@@ -34,6 +34,7 @@ export const persistErrorReport = async (
     prompt: clip(report.prompt),
     spotQuery: report.spotQuery,
     userAgent: clip(report.userAgent),
+    requestId: report.requestId,
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7),
     // Legacy shape, still read by the analytics dashboard's errorsOverTime action.
     error: { params: { errorType, sessionLink: report.sessionLink } },

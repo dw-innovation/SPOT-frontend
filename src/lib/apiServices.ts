@@ -1,22 +1,34 @@
 import { readApiError, UNKNOWN_ERROR } from "@/lib/apiErrors";
+import { newRequestId, REQUEST_ID_HEADER } from "@/lib/requestContext";
 import { ChatMessage, ChatQuery, ChatTurnResponse } from "@/types/chatQuery";
 import { ClientErrorPayload } from "@/types/errorReport";
 import { MapTilerFeature } from "@/types/maptiler";
 import { NominatimArea, NominatimPlace } from "@/types/nominatim";
 import { SpotQuery } from "@/types/spotQuery";
 
+// Headers of a call to the app's own API routes. The request id ends up in
+// the server's error record and in the client's, so the two can be joined.
+const jsonHeaders = (requestId: string) => ({
+  "Content-Type": "application/json",
+  [REQUEST_ID_HEADER]: requestId,
+});
+
 export const fetchOSMData = async ({
   spotQuery,
+  prompt,
 }: {
   spotQuery: SpotQuery;
+  /** The user's sentence, recorded with a server-side error. */
+  prompt?: string;
 }): Promise<any> => {
+  const requestId = newRequestId();
   const response = await fetch("/api/queryOSM", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(spotQuery),
+    headers: jsonHeaders(requestId),
+    body: JSON.stringify({ spotQuery, prompt }),
   });
   if (!response.ok) {
-    throw await readApiError(response, UNKNOWN_ERROR);
+    throw await readApiError(response, UNKNOWN_ERROR, requestId);
   }
   return response.json();
 };
@@ -43,14 +55,15 @@ export const fetchGeocodeApiData = async (
 export const fetchNLToSpotQueryTransformation = async (
   naturalLanguagePrompt: string
 ): Promise<any> => {
+  const requestId = newRequestId();
   const response = await fetch("/api/transformSentence", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: jsonHeaders(requestId),
     body: JSON.stringify({ sentence: naturalLanguagePrompt }),
   });
 
   if (!response.ok) {
-    throw await readApiError(response, UNKNOWN_ERROR);
+    throw await readApiError(response, UNKNOWN_ERROR, requestId);
   }
 
   return response.json();
@@ -65,28 +78,33 @@ export const fetchChatTurn = async ({
   query: ChatQuery | null;
   history: ChatMessage[];
 }): Promise<ChatTurnResponse> => {
+  const requestId = newRequestId();
   const response = await fetch("/api/transformSentence", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: jsonHeaders(requestId),
     body: JSON.stringify({ sentence: message, query, history }),
   });
 
   if (!response.ok) {
-    throw await readApiError(response, UNKNOWN_ERROR);
+    throw await readApiError(response, UNKNOWN_ERROR, requestId);
   }
 
   return response.json();
 };
 
-export const validateSpotQuery = async (spotQuery: SpotQuery): Promise<any> => {
+export const validateSpotQuery = async (
+  spotQuery: SpotQuery,
+  prompt?: string
+): Promise<any> => {
+  const requestId = newRequestId();
   const response = await fetch("/api/validateQuery", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(spotQuery),
+    headers: jsonHeaders(requestId),
+    body: JSON.stringify({ spotQuery, prompt }),
   });
 
   if (!response.ok) {
-    throw await readApiError(response, "spotQueryInvalid");
+    throw await readApiError(response, "spotQueryInvalid", requestId);
   }
 
   return response.json();

@@ -67,7 +67,7 @@ const NaturalLanguageTransformationStep = () => {
       }
 
       // validate SpotQuery
-      validateSpotQuery(spotQuery)
+      validateSpotQuery(spotQuery, naturalLanguageSentence)
         .then(() => {
           setSpotQuery(spotQuery);
           showWarnings(data.warnings);
@@ -97,6 +97,7 @@ const NaturalLanguageTransformationStep = () => {
   }, [
     isSuccess,
     data,
+    naturalLanguageSentence,
     setSpotQuery,
     setChat,
     resetChat,

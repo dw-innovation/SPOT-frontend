@@ -99,7 +99,7 @@ const ChatPanel = () => {
       }
 
       try {
-        await validateSpotQuery(spotQuery);
+        await validateSpotQuery(spotQuery, sent.message);
       } catch (e) {
         setError(`The new query could not be validated. Try rephrasing. (${errorLine(e)})`);
         return;

@@ -3,6 +3,7 @@ import { Session } from "next-auth";
 
 import { anonymizeUser } from "@/lib/anonymizeUser";
 import { persistErrorReport } from "@/lib/errorReporting.server";
+import { REQUEST_ID_HEADER } from "@/lib/requestContext";
 
 type ProxyArgs = {
   route: string;
@@ -13,6 +14,8 @@ type ProxyArgs = {
   // Surfaced in the error document to make failures reproducible.
   prompt?: string;
   spotQuery?: unknown;
+  /** Joins this route's error record with the client's and the service's logs. */
+  requestId?: string;
 };
 
 // Forward a JSON POST to a backend service and normalise its errors.
@@ -26,6 +29,7 @@ export const proxyUpstream = async ({
   session,
   prompt,
   spotQuery,
+  requestId,
 }: ProxyArgs): Promise<NextResponse> => {
   const report = (
     errorType: string,
@@ -43,6 +47,7 @@ export const proxyUpstream = async ({
       stack,
       prompt,
       spotQuery,
+      requestId,
       userId: anonymizeUser(session),
     });
 
@@ -52,6 +57,7 @@ export const proxyUpstream = async ({
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
+        ...(requestId ? { [REQUEST_ID_HEADER]: requestId } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -69,7 +75,7 @@ export const proxyUpstream = async ({
       }
 
       return NextResponse.json(
-        { status: "error", errorType, message },
+        { status: "error", errorType, message, requestId },
         { status: response.status }
       );
     }
@@ -86,6 +92,9 @@ export const proxyUpstream = async ({
       error instanceof Error ? error.stack : undefined
     );
 
-    return NextResponse.json({ status: "error", message }, { status: 500 });
+    return NextResponse.json(
+      { status: "error", errorType: "upstreamUnreachable", message, requestId },
+      { status: 500 }
+    );
   }
 };

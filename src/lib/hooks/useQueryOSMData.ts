@@ -36,7 +36,11 @@ const useQueryOSMData = ({
 
   const queryResult = useQuery<OSMData, Error>({
     queryKey,
-    queryFn: () => fetchOSMData({ spotQuery }),
+    queryFn: () =>
+      fetchOSMData({
+        spotQuery,
+        prompt: useSpotQueryStore.getState().naturalLanguageSentence,
+      }),
     enabled: false,
     retry: false,
   });

@@ -21,10 +21,20 @@ export type ErrorReport = {
   spotQuery?: unknown;
   userAgent?: string;
   commit?: string;
+  // The same id on the client's and the server's record of one failed request.
+  requestId?: string;
 };
 
 // What the client sends to /api/trackError.
 export type ClientErrorPayload = Pick<
   ErrorReport,
-  "errorType" | "severity" | "route" | "message" | "stack" | "sessionLink" | "prompt" | "spotQuery"
+  | "errorType"
+  | "severity"
+  | "route"
+  | "message"
+  | "stack"
+  | "sessionLink"
+  | "prompt"
+  | "spotQuery"
+  | "requestId"
 >;
