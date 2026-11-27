@@ -8,6 +8,7 @@ import {
   validateSpotQuery,
 } from "@/lib/apiServices";
 import { firstAnswerStep } from "@/lib/chat";
+import { searchBox } from "@/lib/mapBounds";
 import { transformQueryKey } from "@/lib/promptInput";
 import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
@@ -90,12 +91,7 @@ const NaturalLanguageTransformationStep = () => {
             resetChat();
           }
           if (spotQuery.area.type === "bbox") {
-            setSearchAreaBBox([
-              bounds[0][1],
-              bounds[0][0],
-              bounds[1][1],
-              bounds[1][0],
-            ]);
+            setSearchAreaBBox(searchBox(bounds));
           }
           nextStep();
         })

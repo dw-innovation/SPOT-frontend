@@ -5,11 +5,12 @@ import useStreetViewStore from "@/stores/useStreetViewStore";
 
 import { ApiError, readApiError } from "./apiErrors";
 import { fetchOSMData } from "./apiServices";
+import { searchBox } from "./mapBounds";
 import { setResults } from "./utils";
 
 const convertAreaToBbox = (bounds: [number, number][]): { type: "bbox"; bbox: number[] } => ({
   type: "bbox",
-  bbox: [bounds[0][1], bounds[0][0], bounds[1][1], bounds[1][0]],
+  bbox: searchBox(bounds),
 });
 
 export const saveSession = async (

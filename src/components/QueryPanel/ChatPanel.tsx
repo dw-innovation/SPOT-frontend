@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorLine } from "@/lib/apiErrors";
 import { fetchChatTurn, validateSpotQuery } from "@/lib/apiServices";
 import { mergeChatTurn, syncChatQuery } from "@/lib/chat";
+import { searchBox } from "@/lib/mapBounds";
 import { trackAction } from "@/lib/utils";
 import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
@@ -94,7 +95,7 @@ const ChatPanel = () => {
         const { bounds } = useMapStore.getState();
         spotQuery.area = {
           type: "bbox",
-          bbox: [bounds[0][1], bounds[0][0], bounds[1][1], bounds[1][0]],
+          bbox: searchBox(bounds),
         };
       }
 
