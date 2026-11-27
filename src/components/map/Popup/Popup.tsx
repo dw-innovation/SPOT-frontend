@@ -46,6 +46,7 @@ const Popup = ({ feature }: Props) => {
               feature.properties.center.coordinates[1],
               feature.properties.center.coordinates[0],
             ]}
+            tags={feature.properties.tags}
           />
         )}
       </div>
