@@ -126,6 +126,8 @@ export const removeRuleOrGroup = (
   return clonedSpotQuery;
 };
 
+// Turns an "and" group into an "or" group or back, in place. `pathString`
+// ends with the group's operator, e.g. "filters[0].and[1].or".
 export const switchOperatorAtPath = (
   spotQuery: SpotQuery,
   nodeId: number,
@@ -133,30 +135,25 @@ export const switchOperatorAtPath = (
 ): SpotQuery => {
   const fullPath = nodePath(spotQuery, nodeId, pathString);
   if (!fullPath) return spotQuery;
-  const clonedSpotQuery = _.cloneDeep(spotQuery);
-  const nodeToSwitch = _.get(clonedSpotQuery, fullPath);
 
   const pathArray = _.toPath(fullPath);
-  const parentPathArray = pathArray.slice(0, -1);
-  const switchedOperator =
-    pathArray[pathArray.length - 1] === "and" ? "or" : "and";
-  parentPathArray.push(switchedOperator);
+  const operator = pathArray[pathArray.length - 1];
+  if (operator !== "and" && operator !== "or") return spotQuery;
 
-  const switchedFullPath = parentPathArray.join(".");
+  const groupPath = pathArray.slice(0, -1);
+  const elements = _.get(spotQuery, fullPath);
+  if (!Array.isArray(elements)) return spotQuery;
 
-  const spotQueryWithoutPreviousOperatorNode = removeRuleOrGroup(
-    clonedSpotQuery,
-    nodeId,
-    pathString
-  );
+  // Replace the group object where it stands. Removing it and writing the
+  // switched operator at the same index merged it into the next element
+  // whenever the group was not the last one.
+  const switchedOperator = operator === "and" ? "or" : "and";
+  const clonedSpotQuery = _.cloneDeep(spotQuery);
+  _.set(clonedSpotQuery, groupPath, {
+    [switchedOperator]: _.cloneDeep(elements),
+  });
 
-  const updatedSpotQuery = _.set(
-    spotQueryWithoutPreviousOperatorNode,
-    switchedFullPath,
-    nodeToSwitch
-  );
-
-  return updatedSpotQuery;
+  return clonedSpotQuery;
 };
 
 export const updateRuleValue = (

@@ -95,3 +95,73 @@ describe("FE5: the editor finds an object by its id", () => {
     expect(query).toEqual(gappedQuery());
   });
 });
+
+// A node whose filters hold two groups, the first of them nested with a
+// group that is not the last element of its parent.
+const nestedQuery = (): SpotQuery => ({
+  area: { type: "area", value: "Bonn" },
+  edges: [],
+  nodes: [
+    {
+      id: 0,
+      type: "nwr",
+      name: "restaurant",
+      display_name: "restaurants",
+      filters: [
+        {
+          and: [
+            { key: "amenity", operator: "=", value: "restaurant" },
+            {
+              or: [
+                { key: "cuisine", operator: "=", value: "italian" },
+                { key: "cuisine", operator: "=", value: "pizza" },
+              ],
+            },
+            { key: "outdoor_seating", operator: "=", value: "yes" },
+          ],
+        },
+        { or: [{ key: "wheelchair", operator: "=", value: "yes" }] },
+      ],
+    },
+  ],
+});
+
+describe("FE6: switching AND/OR keeps every filter", () => {
+  it("switches a nested group that is not the last one in place", () => {
+    const query = switchOperatorAtPath(nestedQuery(), 0, "filters[0].and[1].or");
+    expect(query.nodes[0].filters).toEqual([
+      {
+        and: [
+          { key: "amenity", operator: "=", value: "restaurant" },
+          {
+            and: [
+              { key: "cuisine", operator: "=", value: "italian" },
+              { key: "cuisine", operator: "=", value: "pizza" },
+            ],
+          },
+          { key: "outdoor_seating", operator: "=", value: "yes" },
+        ],
+      },
+      { or: [{ key: "wheelchair", operator: "=", value: "yes" }] },
+    ]);
+  });
+
+  it("switches a top-level group that is not the last one in place", () => {
+    const query = switchOperatorAtPath(nestedQuery(), 0, "filters[0].and");
+    const [first, second] = query.nodes[0].filters;
+    expect(Object.keys(first)).toEqual(["or"]);
+    expect((first as { or: unknown[] }).or).toHaveLength(3);
+    expect(second).toEqual({ or: [{ key: "wheelchair", operator: "=", value: "yes" }] });
+  });
+
+  it("switches back to the query it started from", () => {
+    const once = switchOperatorAtPath(nestedQuery(), 0, "filters[0].and[1].or");
+    const twice = switchOperatorAtPath(once, 0, "filters[0].and[1].and");
+    expect(twice).toEqual(nestedQuery());
+  });
+
+  it("leaves the query as it is for a path that is not a group", () => {
+    expect(switchOperatorAtPath(nestedQuery(), 0, "filters[0].and[0]")).toEqual(nestedQuery());
+    expect(switchOperatorAtPath(nestedQuery(), 0, "filters[5].and")).toEqual(nestedQuery());
+  });
+});
