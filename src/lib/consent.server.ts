@@ -1,6 +1,6 @@
 import { connectToDatabase } from "@/lib/db";
 
-import { CONSENT_VERSION } from "./consent";
+import { CONSENT_HEADER, CONSENT_VERSION } from "./consent";
 
 type Env = Record<string, string | undefined>;
 
@@ -51,9 +51,40 @@ export const readConsent = async (
   return withTimeout(work, CONSENT_WAIT_MS, undefined);
 };
 
-/** Whether the user agreed to the current way of storing (any version counts). */
+/**
+ * Whether the user agreed to the current wording. An agreement to an older
+ * version (CONSENT_VERSION changed with the wording) no longer counts: the
+ * user is asked again, and until then nothing is stored with text.
+ */
 export const hasAgreed = (consent: StoredConsent | undefined): boolean =>
-  consent?.agreed === true;
+  consent?.agreed === true && consent.version === CONSENT_VERSION;
+
+type HeaderSource = { get(name: string): string | null } | null | undefined;
+
+/**
+ * The answer a request is handled with: the stored agreement to the current
+ * wording, unless the browser sends "no" (the user has just withdrawn and the
+ * withdrawal is still being saved, or the page shows "off"). The browser's
+ * "yes" is never trusted; without the header the stored answer decides.
+ */
+export const requestConsent = (
+  stored: StoredConsent | undefined,
+  headers?: HeaderSource
+): { agreed: boolean; version?: string } => {
+  const saysNo = headers?.get(CONSENT_HEADER)?.trim().toLowerCase() === "no";
+  return { agreed: hasAgreed(stored) && !saysNo, version: stored?.version };
+};
+
+/**
+ * The stored answer as the page sees it: an agreement to an older wording is
+ * no answer, so the question comes again; a refusal holds (nothing is stored
+ * with text either way).
+ */
+export const answerToShow = (stored: StoredConsent | undefined): boolean | null => {
+  if (!stored) return null;
+  if (stored.agreed === true && stored.version !== CONSENT_VERSION) return null;
+  return stored.agreed;
+};
 
 /** Stores an answer (given or withdrawn); throws when the database fails. */
 export const writeConsent = async (

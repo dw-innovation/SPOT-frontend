@@ -4,7 +4,7 @@ import { getServerSession, Session } from "next-auth";
 import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
 import { consentHeaders } from "@/lib/consent";
-import { readConsent } from "@/lib/consent.server";
+import { readConsent, requestConsent } from "@/lib/consent.server";
 import { proxyUpstream } from "@/lib/proxyUpstream";
 import { readJsonObject } from "@/lib/requestBody";
 import { requestIdFrom } from "@/lib/requestContext";
@@ -82,8 +82,7 @@ export const createUpstreamRoute =
 
     let consent: { agreed: boolean; version?: string } | undefined;
     if (withConsent) {
-      const stored = await readConsent(anonymizeUser(session));
-      consent = { agreed: stored?.agreed === true, version: stored?.version };
+      consent = requestConsent(await readConsent(anonymizeUser(session)), req.headers);
     }
 
     if (logRequestBody && storesText({ consent: consent?.agreed })) console.log(body);

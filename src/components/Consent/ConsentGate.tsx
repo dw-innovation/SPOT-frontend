@@ -34,6 +34,7 @@ export const useConsentAnswer = () => {
 const ConsentGate = () => {
   const answer = useConsentStore((state) => state.answer);
   const error = useConsentStore((state) => state.error);
+  const wordingChanged = useConsentStore((state) => state.wordingChanged);
 
   return (
     <section
@@ -44,6 +45,7 @@ const ConsentGate = () => {
       <h4 id="consent-question" className="font-semibold">
         {CONSENT_TEXT.question}
       </h4>
+      {wordingChanged && <p className="text-gray-700 font-medium">{CONSENT_TEXT.wordingChanged}</p>}
       <p className="text-gray-700">{CONSENT_TEXT.explanation}</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         {/* The same style for both: neither answer is the easier one. */}

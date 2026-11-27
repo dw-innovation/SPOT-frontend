@@ -3,7 +3,8 @@ import { getServerSession } from "next-auth";
 
 import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
-import { readConsent, writeConsent } from "@/lib/consent.server";
+import { CONSENT_VERSION } from "@/lib/consent";
+import { answerToShow, readConsent, writeConsent } from "@/lib/consent.server";
 import { readJsonObject } from "@/lib/requestBody";
 
 // The user's agreement to store what they type (lib/consent.ts): read it, give
@@ -18,10 +19,13 @@ export async function GET() {
   const userId = await userOf();
   if (!userId) return answer("unauthenticated", 401);
   const stored = await readConsent(userId);
+  const agreed = answerToShow(stored);
   return NextResponse.json({
-    agreed: stored ? stored.agreed : null,
+    agreed,
     version: stored?.version ?? null,
     date: stored?.date ? new Date(stored.date).toISOString() : null,
+    // An agreement to an older wording: the page asks again and says why.
+    wordingChanged: agreed === null && stored?.agreed === true && stored.version !== CONSENT_VERSION,
   });
 }
 

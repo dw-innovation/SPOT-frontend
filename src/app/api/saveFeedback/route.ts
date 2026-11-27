@@ -2,9 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import shortUUID from "short-uuid";
 
+import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
+import { readConsent, requestConsent } from "@/lib/consent.server";
 import { connectToDatabase } from "@/lib/db";
 import { readJsonObject } from "@/lib/requestBody";
+
+const feedbackWithoutText = (payload: Record<string, unknown>) => {
+  const inner = payload.data;
+  if (!inner || typeof inner !== "object" || Array.isArray(inner)) return {};
+  const { feedback, feedbackId } = inner as Record<string, unknown>;
+  return {
+    data: {
+      ...(typeof feedback === "boolean" ? { feedback } : {}),
+      ...(typeof feedbackId === "string" ? { feedbackId } : {}),
+    },
+  };
+};
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -29,10 +43,15 @@ export async function POST(req: NextRequest) {
   if (!body.ok) return body.response;
   const payload = body.data;
 
-  // Construct the data object to be inserted into the database
+  // The thumbs are always kept. The share link (the sentence and the search)
+  // and the comment are what the user typed: kept only with the agreement
+  // (decision I), and the record says which, as the request records do.
+  const consent = requestConsent(await readConsent(anonymizeUser(session)), req.headers);
   const data = {
     id: id,
-    feedback: payload,
+    feedback: consent.agreed ? payload : feedbackWithoutText(payload),
+    consent: consent.agreed,
+    consentVersion: consent.version,
     date: new Date(),
   };
 

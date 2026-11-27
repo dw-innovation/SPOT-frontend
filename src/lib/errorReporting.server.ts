@@ -1,6 +1,6 @@
 import shortUUID from "short-uuid";
 
-import { readConsent } from "@/lib/consent.server";
+import { readConsent, requestConsent } from "@/lib/consent.server";
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
 import { compactSpotQuery } from "@/lib/errorRecord";
 import { storesText } from "@/lib/requestLog.server";
@@ -30,9 +30,7 @@ export const persistErrorReport = async (
   const errorType = report.errorType || "Unknown error occurred";
   const consent =
     report.consent ??
-    (await readConsent(report.userId).then((c) =>
-      c ? { agreed: c.agreed, version: c.version } : undefined
-    ));
+    (await readConsent(report.userId).then((c) => (c ? requestConsent(c) : undefined)));
   const agreed = consent?.agreed === true;
   // REQUEST_LOG decides as for the request records ("full" keeps the text
   // for everyone on the local stack, "meta" for nobody).

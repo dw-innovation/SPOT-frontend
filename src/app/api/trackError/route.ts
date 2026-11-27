@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 
 import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
+import { readConsent, requestConsent } from "@/lib/consent.server";
 import { countClientReports, persistErrorReport } from "@/lib/errorReporting.server";
 import { cleanRequestId } from "@/lib/requestContext";
 import { ClientErrorPayload } from "@/types/errorReport";
@@ -79,6 +80,7 @@ export async function POST(req: NextRequest) {
     spotQuery: payload.spotQuery,
     requestId: cleanRequestId(payload.requestId),
     userId,
+    consent: requestConsent(await readConsent(userId), req.headers),
     userAgent: req.headers.get("user-agent") ?? undefined,
   });
 

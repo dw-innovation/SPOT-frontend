@@ -82,8 +82,13 @@ vi.mock("@/lib/db", () => ({
         counted.push(filter);
         return recentCount;
       },
-      // The users of these tests agreed that what they type is stored (decision I).
-      findOne: async () => ({ _id: "user", agreed: true, version: "draft" }),
+      // The users of these tests agreed that what they type is stored (decision I), to the
+      // current wording (an agreement to an older one no longer counts).
+      findOne: async () => ({
+        _id: "user",
+        agreed: true,
+        version: (await import("@/lib/consent")).CONSENT_VERSION,
+      }),
     }),
   }),
   ensureIndexes: async () => undefined,

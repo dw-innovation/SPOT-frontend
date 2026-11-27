@@ -1,5 +1,6 @@
 import { LockClosedIcon, LockOpen1Icon } from "@radix-ui/react-icons";
 import React from "react";
+import { toast } from "react-toastify";
 
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { CONSENT_TEXT } from "@/lib/consent";
@@ -20,7 +21,10 @@ const ConsentMenuItem = () => {
     <DropdownMenuItem
       onClick={(e) => {
         e.preventDefault();
-        answer(!agreed);
+        // A failed change is shown, not silent: the menu shows the old answer again.
+        answer(!agreed).then((saved) => {
+          if (!saved) toast.error(useConsentStore.getState().error ?? "");
+        });
       }}
       aria-label={
         agreed

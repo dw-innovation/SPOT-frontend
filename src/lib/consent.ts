@@ -49,6 +49,9 @@ export const CONSENT_TEXT = {
   agree: "Yes, store what I type",
   decline: "No, do not store it",
   placeholderNote: "Draft wording, pending legal review.",
+  wordingChanged: "The wording of this question has changed since you agreed. Please answer again.",
+  feedbackNeedsConsent:
+    "Comments are stored only if you allow storing what you type (in the menu). Your thumbs vote is kept without your search.",
   storedOn: "Storing what you type: on",
   storedOff: "Storing what you type: off",
 } as const;

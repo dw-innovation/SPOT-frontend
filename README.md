@@ -151,7 +151,12 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
   last 50 answers) through `/api/consent` (GET, POST `{agreed}`), and can be withdrawn or given again from the
   Actions menu (Privacy). Every request to the NLP and the chat API carries `X-Spot-Log-Consent: yes|no`; without
   the agreement no record holds text (`REQUEST_LOG`), and the platform log gets the prompt only with it. The
-  wording (`src/lib/consent.ts`, `CONSENT_VERSION`) is a draft for legal review.
+  wording (`src/lib/consent.ts`, `CONSENT_VERSION`) is a draft for legal review. Only an agreement to the current
+  `CONSENT_VERSION` counts: after a change of the wording the user is asked again (a refusal holds). The page sends
+  `X-Spot-Log-Consent: no` to the app's routes while its answer is not an agreement, so a message sent while a
+  withdrawal is being saved keeps no text; a withdrawal that cannot be saved is shown. The feedback thumbs without
+  the agreement are kept alone (no share link with the sentence and the search, no comment; the record says
+  `consent`).
 - **Declined messages** (the chat API's `refusal`): never searched; a self-harm reply gets a help card with the
   helpline directory link and tap-to-call numbers (the country from the browser's language goes to the chat API
   for it, not logged); a harmful purpose closes the chat with a "Start a new chat" button.

@@ -1,18 +1,29 @@
 import { readApiError, UNKNOWN_ERROR } from "@/lib/apiErrors";
+import { CONSENT_HEADER } from "@/lib/consent";
 import { areaCandidates } from "@/lib/geocoding";
 import { browserCountry } from "@/lib/helpCard";
 import { newRequestId, REQUEST_ID_HEADER } from "@/lib/requestContext";
+import useConsentStore from "@/stores/useConsentStore";
 import { ChatMessage, ChatQuery, ChatTurnResponse } from "@/types/chatQuery";
 import { ClientErrorPayload } from "@/types/errorReport";
 import { MapTilerFeature } from "@/types/maptiler";
 import { NominatimArea, NominatimPlace } from "@/types/nominatim";
 import { SpotQuery } from "@/types/spotQuery";
 
+/**
+ * "no" while the page's answer is not an agreement (declined, not asked, or a
+ * withdrawal still being saved): the server then stores no text, whatever it
+ * has stored. A "yes" is never sent: the server reads the agreement itself.
+ */
+export const browserConsentHeaders = (): Record<string, string> =>
+  useConsentStore.getState().agreed === true ? {} : { [CONSENT_HEADER]: "no" };
+
 // Headers of a call to the app's own API routes. The request id ends up in
 // the server's error record and in the client's, so the two can be joined.
 const jsonHeaders = (requestId: string) => ({
   "Content-Type": "application/json",
   [REQUEST_ID_HEADER]: requestId,
+  ...browserConsentHeaders(),
 });
 
 export const fetchOSMData = async ({
@@ -224,7 +235,7 @@ export const trackError = async (
   try {
     const response = await fetch("/api/trackError", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...browserConsentHeaders() },
       body: JSON.stringify({
         route: typeof window !== "undefined" ? window.location.pathname : undefined,
         ...payload,

@@ -8,7 +8,7 @@ import {
   chatQueryToSpotQuery,
 } from "@/lib/chatQuery.server";
 import { consentHeaders } from "@/lib/consent";
-import { readConsent } from "@/lib/consent.server";
+import { readConsent, requestConsent } from "@/lib/consent.server";
 import { createUpstreamRoute } from "@/lib/createUpstreamRoute";
 import { persistErrorReport } from "@/lib/errorReporting.server";
 import { nlpModel } from "@/lib/nlpModel";
@@ -88,8 +88,7 @@ const transformWithChatApi = async (req: NextRequest) => {
   if (tooLong(sentence)) return errorResponse("promptTooLong", 400, requestId);
   const country = cleanCountry(body.data.country);
   const userId = anonymizeUser(session);
-  const stored = await readConsent(userId);
-  const consent = { agreed: stored?.agreed === true, version: stored?.version };
+  const consent = requestConsent(await readConsent(userId), req.headers);
   const started = Date.now();
   // Every answer from here on is one record of the request log (FE33).
   const done = async (
