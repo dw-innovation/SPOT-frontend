@@ -1,6 +1,8 @@
 // Lengths as the query API reads them (kid2-spot-osm-query-api
 // app/lib/utils.py, `parse_length` and `LENGTH_UNITS`), so the editor and
-// the API agree on what "1,5 km" or "200 metres" is. Keep the two in step.
+// the API agree on what "1,5 km" or "200 metres" is. Keep the two in step:
+// tests/unit/lengthVectors.test.ts runs the query API's shared test vectors
+// (a copy in tests/unit/fixtures/length_vectors.v1.json) against this file.
 
 /** Metres per unit, by the unit as written (lower case). No unit is metres. */
 export const LENGTH_UNITS: Readonly<Record<string, number>> = {
@@ -31,7 +33,7 @@ const isThousandsGroups = (groups: string[]): boolean =>
  * and the first group is not "0"; with both marks the last one is the
  * decimal mark; a single "." is always a decimal point.
  */
-const readNumber = (text: string): number | null => {
+export const readNumber = (text: string): number | null => {
   if (text.includes(",") && text.includes(".")) {
     const decimal = text.lastIndexOf(",") > text.lastIndexOf(".") ? "," : ".";
     const thousands = decimal === "," ? "." : ",";
