@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (isRateLimited(userId)) return answer("rateLimited", 429);
 
   const raw = await req.text();
-  if (raw.length > MAX_BODY_BYTES) return answer("payloadTooLarge", 413);
+  if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) return answer("payloadTooLarge", 413);
 
   let payload: Partial<ClientErrorPayload> & { params?: { errorType?: string; sessionLink?: string } };
   try {

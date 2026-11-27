@@ -136,6 +136,14 @@ describe("FE13: error records are capped and written by signed-in users only", (
     expect(inserted).toHaveLength(0);
   });
 
+  it("counts the 16 KB in bytes, not characters (review of M5)", async () => {
+    session.mockResolvedValue({ user: { name: "Dee", email: "dee@example.org" } });
+    const { POST } = await import("../../src/app/api/trackError/route");
+    const response = await POST(report(JSON.stringify({ errorType: "x", message: "\u00fc".repeat(9_000) })));
+    expect(response.status).toBe(413);
+    expect(inserted).toHaveLength(0);
+  });
+
   it("stores a signed-in user's report, its query summarised, under the user's id", async () => {
     session.mockResolvedValue({ user: { name: "Bob", email: "bob@example.org" } });
     const { POST } = await import("../../src/app/api/trackError/route");
