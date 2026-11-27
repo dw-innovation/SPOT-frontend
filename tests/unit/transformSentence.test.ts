@@ -66,3 +66,49 @@ describe("INF32: the one-shot path sends the NLP API's production model", () => 
     expect(calls[0].body.model).toBe("llmhub");
   });
 });
+
+describe("INF17: the NLP's 422 imrInvalid is recorded as a model fault", () => {
+  beforeEach(() => {
+    persisted.length = 0;
+    vi.stubEnv("NLP_API", "http://nlp.example");
+    vi.stubEnv("SPOT_CHAT_API", "");
+    vi.stubEnv("REQUEST_LOG", "off");
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("records the 422 with its type, the prompt and the request id", async () => {
+    stubNlp(422, {
+      status: "error",
+      errorType: "imrInvalid",
+      message: "imrInvalid: the model's search does not fit urn:spot:imr:v1: minPoints",
+    });
+    const { POST } = await import("../../src/app/api/transformSentence/route");
+    const response = await POST(post({ sentence: "three benches in Bonn" }));
+    expect(response.status).toBe(422);
+    expect((await response.json()).errorType).toBe("imrInvalid");
+    expect(persisted).toHaveLength(1);
+    expect(persisted[0]).toMatchObject({
+      errorType: "imrInvalid",
+      severity: "error",
+      source: "server",
+      status: 422,
+      prompt: "three benches in Bonn",
+      requestId: "req-12345678",
+    });
+  });
+
+  it("records a 400 unknownModel (a setting of this app), not other 4xx", async () => {
+    stubNlp(400, { status: "error", errorType: "unknownModel", message: "unknownModel: 't5'" });
+    const { POST } = await import("../../src/app/api/transformSentence/route");
+    await POST(post({ sentence: "cafes in Bonn" }));
+    expect(persisted.map((r) => r.errorType)).toEqual(["unknownModel"]);
+
+    persisted.length = 0;
+    stubNlp(400, { status: "error", errorType: "badRequest", message: "badRequest" });
+    await POST(post({ sentence: "cafes in Bonn" }));
+    expect(persisted).toHaveLength(0);
+  });
+});

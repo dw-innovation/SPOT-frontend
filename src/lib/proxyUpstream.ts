@@ -18,9 +18,16 @@ type ProxyArgs = {
   requestId?: string;
 };
 
+// 4xx answers that are not about the user's input: the NLP's model wrote a
+// search that does not fit the IMR schema (422 `imrInvalid`), or this app
+// asked for a model the NLP does not have (400 `unknownModel`). Recorded like
+// a 5xx, as model and setup faults (INF17, INF32).
+export const RECORDED_CLIENT_ERRORS = new Set(["imrInvalid", "unknownModel"]);
+
 // Forward a JSON POST to a backend service and normalise its errors.
-// Upstream 5xx and network failures are persisted server-side; 4xx are
-// user-facing and already reported by the client via setError().
+// Upstream 5xx, network failures and the faults above are persisted
+// server-side; other 4xx are user-facing and reported by the client via
+// setError().
 export const proxyUpstream = async ({
   route,
   url,
@@ -72,6 +79,8 @@ export const proxyUpstream = async ({
 
       if (response.status >= 500) {
         await report("upstreamError", message, response.status);
+      } else if (errorType && RECORDED_CLIENT_ERRORS.has(errorType)) {
+        await report(errorType, message, response.status);
       }
 
       return NextResponse.json(
