@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useMap } from "react-leaflet";
 
+import { bindMapListeners } from "@/lib/mapListeners";
 import useGlobalStore from "@/stores/useGlobalStore";
 import useMapStore from "@/stores/useMapStore";
 import useSpotQueryStore from "@/stores/useSpotQueryStore";
@@ -42,14 +43,13 @@ const MapEvents = () => {
   useEffect(() => {
     updateZoom();
     updateBounds();
-    map.on("moveend", () => updateBounds());
-    map.on("zoomend", () => updateZoom());
-
-    return () => {
-      map.off("moveend", () => updateBounds());
-      map.off("zoomend", () => updateZoom());
-    };
-  }, [map, setBounds, updateBounds, updateZoom]);
+    // The cleanup removes the very listeners it added; new arrow functions
+    // in map.off removed nothing, so listeners piled up on every change.
+    return bindMapListeners(map, {
+      moveend: updateBounds,
+      zoomend: updateZoom,
+    });
+  }, [map, updateBounds, updateZoom]);
 
   useEffect(() => {
     if (
