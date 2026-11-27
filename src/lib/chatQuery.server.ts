@@ -108,6 +108,27 @@ const displayName = (name: string) => {
   return plural.replace(/^brand:/, "");
 };
 
+// The query API rejects two nodes of the same name (duplicateNodeNames), which the
+// chat writes for "a bakery next to another bakery" or alternatives ("either a
+// McDonald's or a Burger King": restaurant, restaurant). The second becomes
+// "bakery 2", the next free number after that; case does not count (INF19, as the
+// NLP API's adopt_generation does since NLP16).
+export const uniqueNodeNames = <T extends { name: string }>(nodes: T[]): T[] => {
+  const taken = new Set(nodes.map((node) => node.name.toLowerCase()));
+  const seen = new Set<string>();
+  return nodes.map((node) => {
+    let { name } = node;
+    if (seen.has(name.toLowerCase())) {
+      let number = 2;
+      while (taken.has(`${node.name} ${number}`.toLowerCase())) number += 1;
+      name = `${node.name} ${number}`;
+      taken.add(name.toLowerCase());
+    }
+    seen.add(name.toLowerCase());
+    return name === node.name ? node : { ...node, name };
+  });
+};
+
 export const chatQueryToSpotQuery = async (
   query: ChatQuery
 ): Promise<SpotQuery> => {
@@ -138,5 +159,5 @@ export const chatQueryToSpotQuery = async (
   // The chat API writes relations in SpotQuery's edge format already.
   const edges = (query.relations ?? []) as Edge[];
 
-  return { area, nodes, edges };
+  return { area, nodes: uniqueNodeNames(nodes), edges };
 };
