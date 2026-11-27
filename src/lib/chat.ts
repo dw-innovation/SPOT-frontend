@@ -63,7 +63,10 @@ export const syncChatQuery = (
 export const firstAnswerStep = (data: {
   imr?: { nodes?: unknown };
   history?: unknown;
+  refusal?: unknown;
 }): "search" | "nothingToSearch" | "chatOnly" => {
+  // A declined message is never searched, whatever its query holds (RM pkg5).
+  if (data?.refusal) return "chatOnly";
   const nodes = data?.imr?.nodes;
   if (!Array.isArray(nodes) || nodes.length > 0) return "search";
   return Array.isArray(data.history) ? "chatOnly" : "nothingToSearch";

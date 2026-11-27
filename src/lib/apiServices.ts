@@ -1,5 +1,6 @@
 import { readApiError, UNKNOWN_ERROR } from "@/lib/apiErrors";
 import { areaCandidates } from "@/lib/geocoding";
+import { browserCountry } from "@/lib/helpCard";
 import { newRequestId, REQUEST_ID_HEADER } from "@/lib/requestContext";
 import { ChatMessage, ChatQuery, ChatTurnResponse } from "@/types/chatQuery";
 import { ClientErrorPayload } from "@/types/errorReport";
@@ -60,7 +61,8 @@ export const fetchNLToSpotQueryTransformation = async (
   const response = await fetch("/api/transformSentence", {
     method: "POST",
     headers: jsonHeaders(requestId),
-    body: JSON.stringify({ sentence: naturalLanguagePrompt }),
+    // The country only reaches the chat API, for the self-harm reply's helplines.
+    body: JSON.stringify({ sentence: naturalLanguagePrompt, country: browserCountry() }),
   });
 
   if (!response.ok) {
@@ -83,7 +85,7 @@ export const fetchChatTurn = async ({
   const response = await fetch("/api/transformSentence", {
     method: "POST",
     headers: jsonHeaders(requestId),
-    body: JSON.stringify({ sentence: message, query, history }),
+    body: JSON.stringify({ sentence: message, query, history, country: browserCountry() }),
   });
 
   if (!response.ok) {

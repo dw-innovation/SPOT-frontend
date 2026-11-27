@@ -69,12 +69,13 @@ const NaturalLanguageTransformationStep = () => {
         setSearchActive(false);
         return;
       }
-      // The chat answered without a search (a question back): show its reply and wait
+      // The chat answered without a search (a question back, or the message was declined:
+      // RM pkg5, a declined message is never searched): show its reply and wait
       // for the next message, which searches once it has something to search. The empty
       // query replaces the last search, so the next message does not refine that one.
       if (step === "chatOnly") {
         setSpotQuery(spotQuery);
-        setChat(data.history, data.query);
+        setChat(data.history, data.query, data.refusal);
         setSearchActive(false);
         return;
       }

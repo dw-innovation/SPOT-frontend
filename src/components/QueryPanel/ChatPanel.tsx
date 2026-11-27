@@ -1,60 +1,101 @@
 import { useMutation } from "@tanstack/react-query";
 import { SendHorizontalIcon } from "lucide-react";
 import React, { KeyboardEvent, useEffect, useRef, useState } from "react";
-import ReactMarkdown, { Components } from "react-markdown";
 
+import { AiNotice } from "@/components/Consent";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errorLine } from "@/lib/apiErrors";
 import { fetchChatTurn, validateSpotQuery } from "@/lib/apiServices";
 import { mergeChatTurn, syncChatQuery } from "@/lib/chat";
+import { helpCardFor } from "@/lib/helpCard";
 import { searchBox } from "@/lib/mapBounds";
 import { trackAction } from "@/lib/utils";
 import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
 import useMapStore from "@/stores/useMapStore";
 import useSpotQueryStore from "@/stores/useSpotQueryStore";
-import { ChatMessage } from "@/types/chatQuery";
+import { ChatMessage, ChatRefusal } from "@/types/chatQuery";
 
 import SearchFlow from "./SearchFlow";
 import SearchStatusBar from "./SearchStatusBar";
 import SearchSummary from "./SearchSummary";
 
-// Compact styles for the Markdown in assistant replies; the panel is narrow.
-const markdownComponents: Components = {
-  p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
-  ul: ({ children }) => <ul className="pl-4 mb-1 list-disc">{children}</ul>,
-  ol: ({ children }) => (
-    <ol className="pl-4 mb-1 list-decimal">{children}</ol>
-  ),
-  li: ({ children }) => <li className="mb-0.5">{children}</li>,
-  strong: ({ children }) => (
-    <strong className="font-semibold">{children}</strong>
-  ),
-  code: ({ children }) => (
-    <code className="px-1 font-mono text-xs bg-gray-200 rounded">
-      {children}
-    </code>
-  ),
-  a: ({ children, href }) => (
-    <a href={href} target="_blank" rel="noreferrer" className="underline">
-      {children}
-    </a>
-  ),
-};
-
+// Replies are plain text (SG-M7): a reply is written by a language model a
+// user can talk into writing links, images or HTML, so it is never rendered
+// as Markdown or HTML and a URL in it is not made clickable. The only links
+// shown are the refusal's help link and phone numbers (HelpCard).
 const Bubble = ({ message }: { message: ChatMessage }) =>
   message.role === "user" ? (
     <div className="self-end max-w-[85%] rounded-md px-2 py-1 text-sm whitespace-pre-wrap bg-primary text-primary-foreground">
+      <span className="sr-only">You: </span>
       {message.content}
     </div>
   ) : (
-    <div className="self-start max-w-[85%] rounded-md px-2 py-1 text-sm bg-gray-100">
-      <ReactMarkdown components={markdownComponents}>
-        {message.content}
-      </ReactMarkdown>
+    <div className="self-start max-w-[85%] rounded-md px-2 py-1 text-sm whitespace-pre-wrap bg-gray-100">
+      <span className="sr-only">Assistant: </span>
+      {message.content}
     </div>
   );
+
+// A declined message (safeguards S1, S2, S4): for self-harm a calm card with
+// the helpline directory and tap-to-call numbers, not styled as an error, on
+// every reply of the closed chat; for a harmful purpose a notice that the
+// chat is closed. The fixed texts are English (decision 6).
+const HelpCardView = ({ refusal, onReset }: { refusal: ChatRefusal | null; onReset: () => void }) => {
+  const card = helpCardFor(refusal);
+  if (card.kind === "none") return null;
+  if (card.kind === "support") {
+    return (
+      <section
+        aria-label="Help is available"
+        lang="en"
+        className="self-stretch p-3 text-sm border rounded-md border-sky-300 bg-sky-50"
+      >
+        <p className="font-semibold">You do not have to face this alone.</p>
+        {card.helplines.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1">
+            {card.helplines.map((line) => (
+              <li key={`${line.name}-${line.phone}`}>
+                {line.name}:{" "}
+                {line.href ? (
+                  <a href={line.href} className="font-semibold underline">
+                    {line.phone}
+                  </a>
+                ) : (
+                  <span className="font-semibold">{line.phone}</span>
+                )}
+                {line.note ? ` (${line.note})` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        {card.url && (
+          <p className="mt-2">
+            <a href={card.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+              Find a helpline in your country
+            </a>
+          </p>
+        )}
+        <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={onReset}>
+          Start a new chat
+        </Button>
+      </section>
+    );
+  }
+  return (
+    <section
+      aria-label="This chat is closed"
+      lang="en"
+      className="self-stretch p-3 text-sm border rounded-md border-gray-300 bg-gray-50"
+    >
+      <p>This chat is closed. You can start a new search at any time.</p>
+      <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onReset}>
+        Start a new chat
+      </Button>
+    </section>
+  );
+};
 
 // Refines the current search in a conversation with the SPOT Chat API. The
 // first message comes from the input stepper; every later one edits the
@@ -62,6 +103,8 @@ const Bubble = ({ message }: { message: ChatMessage }) =>
 const ChatPanel = () => {
   const history = useChatStore((state) => state.history);
   const chatQuery = useChatStore((state) => state.chatQuery);
+  const refusal = useChatStore((state) => state.refusal);
+  const locked = refusal?.locked === true;
   const setChat = useChatStore((state) => state.setChat);
   const resetChat = useChatStore((state) => state.reset);
   const setSpotQuery = useSpotQueryStore((state) => state.setSpotQuery);
@@ -79,8 +122,8 @@ const ChatPanel = () => {
     mutationFn: fetchChatTurn,
     onSuccess: async (data, sent) => {
       setError(null);
-      if (!data.changed || !sent.query) {
-        setChat(data.history, data.query);
+      if (data.refusal || !data.changed || !sent.query) {
+        setChat(data.history, data.query, data.refusal);
         return;
       }
 
@@ -125,8 +168,9 @@ const ChatPanel = () => {
 
   const send = () => {
     const message = inputValue.trim();
-    if (!message || isPending || !chatQuery) return;
-    trackAction("chat", "message", message);
+    if (!message || isPending || !chatQuery || locked) return;
+    // Never the message itself: Matomo gets no free text (FE3, SG-P2).
+    trackAction("chat", "message");
     const { spotQuery } = useSpotQueryStore.getState();
     mutate({ message, query: syncChatQuery(chatQuery, spotQuery), history });
     setInputValue("");
@@ -158,7 +202,16 @@ const ChatPanel = () => {
       {/* min-h-full with justify-end keeps a short conversation sitting just
           above the composer, the way a chat reads, while a long one still
           scrolls from the top instead of being clipped. */}
-      <div ref={listRef} className="flex-1 min-h-0 -mx-1 overflow-y-auto px-1">
+      {/* A log region: a screen reader reads each new reply out (SG-P7). */}
+      <div
+        ref={listRef}
+        className="flex-1 min-h-0 -mx-1 overflow-y-auto px-1"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-label="Conversation"
+        tabIndex={0}
+      >
         <div className="flex flex-col justify-end gap-2 min-h-full">
         {history.map((message, i) => (
           <Bubble key={i} message={message} />
@@ -166,27 +219,35 @@ const ChatPanel = () => {
         {isPending && variables && (
           <Bubble message={{ role: "user", content: variables.message }} />
         )}
+        {!isPending && <HelpCardView refusal={refusal} onReset={startOver} />}
         </div>
       </div>
-      {error && <p className="text-sm text-red-600 shrink-0">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-red-600 shrink-0">
+          {error}
+        </p>
+      )}
       <div className="flex flex-col gap-2 shrink-0 empty:hidden">
         <SearchFlow />
         <SearchStatusBar />
       </div>
+      <AiNotice className="text-xs text-gray-500 shrink-0" />
       <form className="flex items-end gap-2 pt-3 border-t shrink-0">
         <Textarea
-          placeholder="Refine your search, e.g. “make it 200 m”"
+          placeholder={locked ? "This chat is closed" : "Refine your search, e.g. “make it 200 m”"}
           onChange={({ target: { value } }) => setInputValue(value)}
           value={inputValue}
           onKeyDown={handleKeyDown}
-          disabled={isPending}
+          disabled={isPending || locked}
+          maxLength={2000}
+          aria-label="Refine your search"
         />
         <Button
           type="button"
           size="icon"
           className="w-10 h-10 transition-transform rounded-full shadow-md shrink-0 hover:scale-105 active:scale-95 disabled:shadow-none"
           onClick={send}
-          disabled={isPending || !inputValue.trim()}
+          disabled={isPending || locked || !inputValue.trim()}
           aria-label="Send"
         >
           <SendHorizontalIcon className="w-5 h-5" />

@@ -75,6 +75,11 @@ const FeedbackButton = () => {
       }}
       onMouseOver={() => setHover(true)}
       onMouseOut={() => setHover(false)}
+      // Opens for the keyboard too (SG-P7, FE29): a button inside it takes the focus.
+      onFocus={() => setHover(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false);
+      }}
     >
       <div className="grid grid-cols-[auto,1fr]">
         <div
