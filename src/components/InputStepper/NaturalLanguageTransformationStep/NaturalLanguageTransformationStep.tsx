@@ -13,13 +13,17 @@ import useSpotQueryStore from "@/stores/useSpotQueryStore";
 
 // What the NLP API says it had to leave out of the search, e.g. an object no OSM
 // tags were found for (type "objectDropped"); the chat API sends none.
-const showWarnings = (warnings: unknown) => {
-  if (!Array.isArray(warnings)) return;
+// Returns whether any warning was shown.
+const showWarnings = (warnings: unknown): boolean => {
+  if (!Array.isArray(warnings)) return false;
+  let shown = false;
   for (const warning of warnings) {
     if (typeof warning?.message === "string" && warning.message) {
       toast.warning(warning.message);
+      shown = true;
     }
   }
+  return shown;
 };
 
 const NaturalLanguageTransformationStep = () => {
@@ -49,6 +53,17 @@ const NaturalLanguageTransformationStep = () => {
     if (isSuccess && data) {
       // if transformation was successful and returned data
       const spotQuery = data.imr;
+
+      // Nothing to search: the NLP API answers a request map data cannot answer (a travel
+      // time, opening hours, prices) with no nodes and a "nothingToSearch" warning. Say so
+      // and stop, instead of running an empty search that the query API rejects.
+      if (Array.isArray(spotQuery?.nodes) && spotQuery.nodes.length === 0 && !data.history) {
+        if (!showWarnings(data.warnings)) {
+          toast.warning("This request has nothing to search on the map.");
+        }
+        setSearchActive(false);
+        return;
+      }
 
       // validate SpotQuery
       validateSpotQuery(spotQuery)
