@@ -59,13 +59,17 @@ export const proxyUpstream = async ({
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       const message = errorData.message || "Unknown error occurred";
+      // The service's own name for the error ("queryTimeout", "imrInvalid"):
+      // the client shows and records by it.
+      const errorType =
+        typeof errorData.errorType === "string" ? errorData.errorType : undefined;
 
       if (response.status >= 500) {
         await report("upstreamError", message, response.status);
       }
 
       return NextResponse.json(
-        { status: "error", message },
+        { status: "error", errorType, message },
         { status: response.status }
       );
     }

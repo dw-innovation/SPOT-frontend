@@ -5,6 +5,7 @@ import ReactMarkdown, { Components } from "react-markdown";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { errorLine } from "@/lib/apiErrors";
 import { fetchChatTurn, validateSpotQuery } from "@/lib/apiServices";
 import { mergeChatTurn, syncChatQuery } from "@/lib/chat";
 import { trackAction } from "@/lib/utils";
@@ -99,8 +100,8 @@ const ChatPanel = () => {
 
       try {
         await validateSpotQuery(spotQuery);
-      } catch {
-        setError("The new query could not be validated. Try rephrasing.");
+      } catch (e) {
+        setError(`The new query could not be validated. Try rephrasing. (${errorLine(e)})`);
         return;
       }
 
@@ -114,7 +115,7 @@ const ChatPanel = () => {
       );
       setSearchActive(true);
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorLine(e)),
   });
 
   useEffect(() => {

@@ -5,6 +5,7 @@ import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
 import useSpotQueryStore from "@/stores/useSpotQueryStore";
 
+import { errorReport } from "../apiErrors";
 import { fetchOSMData } from "../apiServices";
 import { setResults } from "../utils";
 
@@ -82,7 +83,8 @@ const useQueryOSMData = ({
     if (!hasMounted.current) return;
     if (isError && error) {
       setNotice(null);
-      setError(error.message || "", { stack: error.stack });
+      const { type, details } = errorReport(error);
+      setError(type, details);
       toggleDialog("stepperError", true);
 
       if (onErrorCallbacks) {

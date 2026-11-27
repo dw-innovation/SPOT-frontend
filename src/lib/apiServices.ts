@@ -1,3 +1,4 @@
+import { readApiError, UNKNOWN_ERROR } from "@/lib/apiErrors";
 import { ChatMessage, ChatQuery, ChatTurnResponse } from "@/types/chatQuery";
 import { ClientErrorPayload } from "@/types/errorReport";
 import { MapTilerFeature } from "@/types/maptiler";
@@ -15,8 +16,7 @@ export const fetchOSMData = async ({
     body: JSON.stringify(spotQuery),
   });
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || "No data returned from API");
+    throw await readApiError(response, UNKNOWN_ERROR);
   }
   return response.json();
 };
@@ -50,8 +50,7 @@ export const fetchNLToSpotQueryTransformation = async (
   });
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || "UnknownError");
+    throw await readApiError(response, UNKNOWN_ERROR);
   }
 
   return response.json();
@@ -73,8 +72,7 @@ export const fetchChatTurn = async ({
   });
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || "UnknownError");
+    throw await readApiError(response, UNKNOWN_ERROR);
   }
 
   return response.json();
@@ -88,7 +86,7 @@ export const validateSpotQuery = async (spotQuery: SpotQuery): Promise<any> => {
   });
 
   if (!response.ok) {
-    throw new Error("spotQueryInvalid");
+    throw await readApiError(response, "spotQueryInvalid");
   }
 
   return response.json();

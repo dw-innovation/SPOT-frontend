@@ -24,7 +24,7 @@ type UpstreamRouteConfig = {
 
 const unauthenticated = () =>
   NextResponse.json(
-    { status: "error", message: "unauthenticated" },
+    { status: "error", errorType: "unauthenticated", message: "unauthenticated" },
     { status: 401 }
   );
 
