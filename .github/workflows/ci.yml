@@ -33,7 +33,10 @@ jobs:
         with:
           repository: dw-innovation/kid2-spot-osm-query-api
           path: query-api
-      - run: pnpm check:imr-schema --strict
+      # Not --strict yet: the query API's main has no schema file until its lodestar
+      # branch is merged; the check is skipped (with a note) when the file is missing.
+      # Add --strict back once it is there.
+      - run: pnpm check:imr-schema
         env:
           IMR_SCHEMA_SOURCE: ${{ github.workspace }}/query-api/app/schemas/imr.v1.json
 
