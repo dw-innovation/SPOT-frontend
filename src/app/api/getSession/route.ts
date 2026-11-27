@@ -22,12 +22,19 @@ export async function GET(req: NextRequest) {
     // Search for the session by its 'id'
     const result = await collection.findOne({ id: id });
 
-    // Send back the found session data or null if not found
+    // An unknown link is a 404 the page can explain (FE27), not an empty 200.
+    if (!result?.settings?.data) {
+      return NextResponse.json(
+        { status: "error", errorType: "sessionNotFound", message: "sessionNotFound" },
+        { status: 404 }
+      );
+    }
+
     return NextResponse.json(
       {
         status: "success",
         message: "sessionFound",
-        data: result?.settings?.data,
+        data: result.settings.data,
       },
       { status: 200 }
     );
