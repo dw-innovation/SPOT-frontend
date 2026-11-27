@@ -1,6 +1,7 @@
 import shortUUID from "short-uuid";
 
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
+import { compactSpotQuery } from "@/lib/errorRecord";
 import { ErrorReport } from "@/types/errorReport";
 
 const MAX_STRING = 8_000;
@@ -32,7 +33,8 @@ export const persistErrorReport = async (
     sessionLink: report.sessionLink,
     userId: report.userId,
     prompt: clip(report.prompt),
-    spotQuery: report.spotQuery,
+    // The outline as a box and a hash, never whole (FE13, INF7).
+    spotQuery: compactSpotQuery(report.spotQuery),
     userAgent: clip(report.userAgent),
     requestId: report.requestId,
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7),
@@ -47,6 +49,27 @@ export const persistErrorReport = async (
     return id;
   } catch (e) {
     console.error("persistErrorReport failed:", e, doc);
+    return undefined;
+  }
+};
+
+/**
+ * How many error records a user's browser wrote since `since` (FE13): the
+ * limit of /api/trackError counted in the database, so it holds across server
+ * instances. Undefined when the database cannot be asked.
+ */
+export const countClientReports = async (
+  userId: string,
+  since: Date
+): Promise<number | undefined> => {
+  try {
+    const db = await connectToDatabase();
+    await ensureIndexes(db);
+    return await db
+      .collection("errors")
+      .countDocuments({ userId, source: "client", date: { $gte: since } });
+  } catch (e) {
+    console.error("countClientReports failed:", e);
     return undefined;
   }
 };
