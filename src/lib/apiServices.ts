@@ -1,4 +1,5 @@
 import { readApiError, UNKNOWN_ERROR } from "@/lib/apiErrors";
+import { areaCandidates } from "@/lib/geocoding";
 import { newRequestId, REQUEST_ID_HEADER } from "@/lib/requestContext";
 import { ChatMessage, ChatQuery, ChatTurnResponse } from "@/types/chatQuery";
 import { ClientErrorPayload } from "@/types/errorReport";
@@ -110,12 +111,13 @@ export const validateSpotQuery = async (
   return response.json();
 };
 
-export const fetchAreas = async (area: string): Promise<NominatimArea[]> => {
+const searchNominatim = async (q: string): Promise<NominatimPlace[]> => {
   const params = new URLSearchParams({
-    q: area,
+    q,
     format: "json",
     polygon_geojson: "1",
     "accept-language": "en",
+    addressdetails: "1",
   });
 
   const response = await fetch(
@@ -124,13 +126,23 @@ export const fetchAreas = async (area: string): Promise<NominatimArea[]> => {
   if (!response.ok) {
     throw new Error("Failed to fetch areas");
   }
+  return response.json();
+};
 
-  const data = await response.json();
-  // Nominatim returns points and lines too; only areas can become a search area.
-  return (data as NominatimPlace[]).filter(
-    (item): item is NominatimArea =>
-      item.geojson?.type === "Polygon" || item.geojson?.type === "MultiPolygon"
-  );
+// Nominatim asks for at most one request per second; a second lookup (a
+// settlement known only as a point) waits that long.
+const NOMINATIM_PAUSE_MS = 1000;
+
+/** The search areas for an area name, most likely first (lib/geocoding.ts). */
+export const fetchAreas = async (
+  area: string,
+  pauseMs: number = NOMINATIM_PAUSE_MS
+): Promise<NominatimArea[]> => {
+  const results = await searchNominatim(area);
+  return areaCandidates(area, results, async (q) => {
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    return searchNominatim(q);
+  });
 };
 
 export const getSession = async (id: string) => {
