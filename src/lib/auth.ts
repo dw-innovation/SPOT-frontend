@@ -6,15 +6,8 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import EmailProvider from "next-auth/providers/email";
 import { createTransport } from "nodemailer";
 
+import { findSharedAccount } from "./credentials";
 import mongoClientPromise from "./mongoClient";
-
-const parseEnvCredentials = (envCreds: string) => {
-  const credsArray = envCreds.split(";").map((cred) => {
-    const [username, password] = cred.split(":");
-    return { username, password };
-  });
-  return credsArray;
-};
 
 // Email sign-in can be limited to a comma-separated list of domains via
 // EMAIL_ALLOWED_DOMAINS (e.g. "dw.com,dot.studio" for the pilot on production).
@@ -131,12 +124,8 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Credentials environment variable not set");
         }
 
-        const parsedCredentials = parseEnvCredentials(envCreds);
-
-        const user = parsedCredentials.find(
-          (userCred) =>
-            userCred.username === username && userCred.password === password
-        );
+        // Constant-time, and the secret may be a scrypt hash (FE24).
+        const user = findSharedAccount(envCreds, username, password);
 
         if (user) {
           return {
