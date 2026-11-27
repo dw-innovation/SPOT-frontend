@@ -15,7 +15,11 @@ export const TEST_USER = {
  * `next build`, which fixes NODE_ENV to production) and SPOT_TEST_SIGN_IN=1.
  */
 export const testSignInEnabled = (env: Env = process.env) =>
-  env.NODE_ENV !== "production" && env.SPOT_TEST_SIGN_IN === "1";
+  // the literal `process.env.NODE_ENV` is fixed at build time, so a built app
+  // never has it, whatever NODE_ENV `next start` is given
+  process.env.NODE_ENV !== "production" &&
+  env.NODE_ENV !== "production" &&
+  env.SPOT_TEST_SIGN_IN === "1";
 
 export const testSignInProviders = (env: Env = process.env) =>
   testSignInEnabled(env)

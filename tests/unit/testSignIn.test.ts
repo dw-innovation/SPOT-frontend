@@ -24,3 +24,15 @@ describe("the smoke test's sign-in exists only in development with its variable"
     expect(user).toMatchObject({ name: "e2e-test" });
   });
 });
+
+describe("a built app never has the test sign-in (review of M5)", () => {
+  it("is off when the app runs as production, whatever env says", () => {
+    const before = process.env.NODE_ENV;
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      expect(testSignInEnabled({ NODE_ENV: "development", SPOT_TEST_SIGN_IN: "1" })).toBe(false);
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = before;
+    }
+  });
+});
