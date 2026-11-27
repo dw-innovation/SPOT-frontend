@@ -98,6 +98,8 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `EMAIL_ALLOWED_DOMAINS` | Comma-separated email domains allowed to sign in by code (e.g. `dw.com,dot.studio`). Unset or `*` = all addresses. |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | Login of the mailbox that sends them. |
 | `APP_SALT` | Salt used to pseudonymise usernames before they reach the backends. |
+| `TEST_ACCOUNTS` | Comma-separated user names or emails of shared test accounts; they keep their name as user id in the logs. |
+| `USER_ID_SCHEME` | Unset or `account` = user ids are a salted hash of the account (email or user name); `name` = the old ids from the display name. |
 | `HTTP_BASIC_AUTH` | Optional `"user:pass"` basic-auth gate for the whole site (see `src/proxy.ts`). |
 
 ### Client (`NEXT_PUBLIC_*`, inlined at build time)
