@@ -18,6 +18,7 @@ import { Node, SpotQuery } from "@/types/spotQuery";
 import { Set as ResultSet } from "@/types/stores/ResultsStore.interface";
 
 import { summarizeResults } from "./results";
+import { searchAreaShape } from "./searchArea";
 import { assignSetColors } from "./setColors";
 import { parseLength } from "./units";
 
@@ -134,32 +135,14 @@ export const capitalize = (str: string) =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 
-export const bboxToGeoJSON = (bbox: number[]) => {
-  const [minLon, minLat, maxLon, maxLat] = bbox;
-  return {
-    type: "Feature",
-    geometry: {
-      type: "Polygon",
-      coordinates: [
-        [
-          [minLon, minLat],
-          [maxLon, minLat],
-          [maxLon, maxLat],
-          [minLon, maxLat],
-          [minLon, minLat],
-        ],
-      ],
-    },
-    properties: {},
-  };
-};
-
 // A distance in metres ("200 metres", "1,5 km"), or null when it cannot be
 // read. The units are the query API's (lib/units.ts).
 export const distanceToMeters = (distanceStr: string): number | null =>
   parseLength(distanceStr);
 
-export const setResults = (data: any) => {
+// `area` is the search area the query was sent with: the map draws it rather
+// than the query API's echo, which RESPONSE_AREA=summary leaves out (QA21).
+export const setResults = (data: any, area?: SpotQuery["area"]) => {
   const state = useResultsStore.getState();
   const {
     clearGeoJSON,
@@ -193,12 +176,8 @@ export const setResults = (data: any) => {
 
   setGeoJSON(data.results);
   setSummary(summarizeResults(data));
-  const parsedGeoJSON =
-    data.area.type === "bbox"
-      ? bboxToGeoJSON(data.area.bbox)
-      : JSON.parse(data.area.geometry);
-
-  setSearchArea(parsedGeoJSON);
+  const shape = searchAreaShape(area, data.area);
+  if (shape) setSearchArea(shape as unknown as FeatureCollection);
   setSpots(data.spots);
 };
 

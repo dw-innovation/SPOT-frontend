@@ -61,7 +61,7 @@ const useQueryOSMData = ({
   useEffect(() => {
     if (!hasMounted.current) return;
     if (isSuccess && data) {
-      setResults(data);
+      setResults(data, spotQuery.area);
       if (data.results.features.length === 0) {
         // Still reported through setError so it is tracked, but shown inline:
         // an empty result set is a normal answer, not a reason to interrupt.

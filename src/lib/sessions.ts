@@ -83,7 +83,7 @@ export const loadSession = async (sessionData: Record<string, any>) => {
 
   await fetchOSMData({ spotQuery, prompt: naturalLanguageSentence }).then((data) => {
     if (data) {
-      setResults(data);
+      setResults(data, spotQuery.area);
       toggleDialog("queryOSM", false);
     }
   });
