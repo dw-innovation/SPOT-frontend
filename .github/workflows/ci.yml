@@ -26,6 +26,8 @@ jobs:
       # problems cannot be introduced without being fixed first.
       - run: pnpm lint
 
+      - run: pnpm test
+
       - run: pnpm build
         env:
           # Build-time public vars; real values live in the Vercel project.

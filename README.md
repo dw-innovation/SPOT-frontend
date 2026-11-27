@@ -26,10 +26,18 @@ pnpm dev        # start the dev server
 pnpm build      # production build
 pnpm typecheck  # next typegen + tsc --noEmit
 pnpm lint       # eslint . (use lint:fix to autofix)
+pnpm test       # unit tests (vitest)
 ```
 
 `predev` and `prebuild` copy the maplibre worker into `public/maplibre/`; see
 [scripts/copy-maplibre-worker.mjs](scripts/copy-maplibre-worker.mjs) for why.
+
+### Unit tests
+
+`pnpm test` runs the unit tests under `tests/unit/` with [vitest](https://vitest.dev) in Node
+(no browser): the query editor's edits, the reading of distances, the mapping of API errors to
+messages and the like. `@/` resolves to `src/` as in the app (`vitest.config.mts`). Logic that
+lives in a component is moved into `src/lib/` first, so it can be tested without rendering.
 
 ### The IMR schema
 

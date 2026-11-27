@@ -16,6 +16,7 @@
     "prebuild": "pnpm copy-maplibre-worker",
     "lint:fix": "eslint . --fix",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
     "check:imr-schema": "node scripts/check-imr-schema.mjs"
   },
   "dependencies": {
@@ -95,6 +96,7 @@
     "eslint-plugin-unused-imports": "^4.4.1",
     "postcss": "^8.5.28",
     "tailwindcss": "^4.3.3",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "5.1.0"
   }
 }
