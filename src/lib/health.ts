@@ -1,4 +1,5 @@
 import { connectToDatabase } from "@/lib/db";
+import { serviceAuthHeaders } from "@/lib/serviceToken.server";
 
 export type CheckResult = {
   ok: boolean;
@@ -76,7 +77,9 @@ const checkNlpApi = () =>
 
     // A timeout here means the service is unresponsive, so there is nothing to
     // be learned from a second probe — only fall back when /health is absent.
-    const health = await fetchWithTimeout(`${base}/health`);
+    const health = await fetchWithTimeout(`${base}/health`, {
+      headers: serviceAuthHeaders(),
+    });
     if (health.ok) {
       const body = await health.json().catch(() => null);
       return body ? `/health: ${JSON.stringify(body).slice(0, 300)}` : "/health ok";
@@ -85,7 +88,9 @@ const checkNlpApi = () =>
       throw new Error(`/health returned ${health.status}`);
     }
 
-    const docs = await fetchWithTimeout(`${base}/docs`);
+    const docs = await fetchWithTimeout(`${base}/docs`, {
+      headers: serviceAuthHeaders(),
+    });
     if (!docs.ok) throw new Error(`/docs returned ${docs.status}`);
     return "no /health yet; /docs reachable (does not prove transforms work)";
   });
@@ -101,7 +106,7 @@ const checkOsmApi = () =>
 
     const response = await fetchWithTimeout(`${base}/validate-spot-query`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...serviceAuthHeaders() },
       body: JSON.stringify({
         area: { type: "bbox", bbox: [6.9, 50.9, 7.05, 50.97] },
         nodes: [
