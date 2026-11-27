@@ -59,6 +59,12 @@ describe("INF38: error records are kept for ERROR_RECORD_TTL_DAYS when it is set
     expect(created).toEqual([]);
   });
 
+  it("never makes an expiry of 0 seconds from a tiny number of days (review of M5)", async () => {
+    const { db, created } = fakeDb();
+    await ensureTtlIndex(db, "errors", "date", 0.000001);
+    expect(created[0]).toMatchObject({ options: { expireAfterSeconds: 1 } });
+  });
+
   it("applies a changed number of days with collMod", async () => {
     const { db, commands } = fakeDb(true);
     await ensureTtlIndex(db, "errors", "date", 7);

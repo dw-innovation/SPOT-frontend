@@ -41,7 +41,8 @@ export async function ensureTtlIndex(
   days: number
 ): Promise<void> {
   const name = `${field}_ttl`;
-  const expireAfterSeconds = Math.round(days * 86_400);
+  // at least a second: 0 would delete each record as soon as it is written
+  const expireAfterSeconds = Math.max(1, Math.round(days * 86_400));
   try {
     await db.collection(collection).createIndex({ [field]: 1 }, { name, expireAfterSeconds });
   } catch (e) {
