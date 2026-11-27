@@ -7,7 +7,7 @@ import {
   ChatQueryConversionError,
   chatQueryToSpotQuery,
 } from "@/lib/chatQuery.server";
-import { CONSENT_HEADER, consentHeaderValue } from "@/lib/consent";
+import { consentHeaders } from "@/lib/consent";
 import { readConsent } from "@/lib/consent.server";
 import { createUpstreamRoute } from "@/lib/createUpstreamRoute";
 import { persistErrorReport } from "@/lib/errorReporting.server";
@@ -90,8 +90,6 @@ const transformWithChatApi = async (req: NextRequest) => {
   const userId = anonymizeUser(session);
   const stored = await readConsent(userId);
   const consent = { agreed: stored?.agreed === true, version: stored?.version };
-  // The platform log gets the sentence only from users who agreed (decision I).
-  if (storesText({ consent: consent.agreed })) console.log({ sentence, username: userId });
   const started = Date.now();
   // Every answer from here on is one record of the request log (FE33).
   const done = async (
@@ -100,6 +98,12 @@ const transformWithChatApi = async (req: NextRequest) => {
     query?: unknown,
     refusal?: string
   ): Promise<NextResponse> => {
+    // The platform log gets the sentence only from users who agreed (decision I), and
+    // never for a message declined as self-harm unless LOG_SELF_HARM_TEXT says so (SG-P2):
+    // written once the answer is known.
+    if (storesText({ consent: consent.agreed, selfHarm: refusal === "self_harm" })) {
+      console.log({ sentence, username: userId });
+    }
     await logRequest({
       route: ROUTE,
       path: "chat",
@@ -141,8 +145,10 @@ const transformWithChatApi = async (req: NextRequest) => {
         // the older shared key, still sent when set (the chat accepts the token or the key)
         ...(process.env.SPOT_CHAT_API_KEY ? { "X-API-Key": process.env.SPOT_CHAT_API_KEY } : {}),
         [REQUEST_ID_HEADER]: requestId,
+        // The chat's rate limit counts per user (the pseudonymous id), not per server.
+        ...(userId ? { "X-Spot-User": userId } : {}),
         // The chat API logs no text either way; sent so every service knows.
-        [CONSENT_HEADER]: consentHeaderValue(consent.agreed),
+        ...consentHeaders(consent),
       },
       body: JSON.stringify({
         message: sentence,

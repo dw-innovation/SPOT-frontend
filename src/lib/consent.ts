@@ -13,6 +13,8 @@
 export const CONSENT_VERSION = "draft-2026-11-27";
 
 export const CONSENT_HEADER = "X-Spot-Log-Consent";
+/** The version of the wording the user agreed to, sent with "yes" (the NLP stores it). */
+export const CONSENT_VERSION_HEADER = "X-Spot-Log-Consent-Version";
 
 export type ConsentAnswer = {
   /** null: not asked yet (no message may be sent). */
@@ -24,6 +26,14 @@ export type ConsentAnswer = {
 /** The header's value for an answer: anything but an agreement is "no". */
 export const consentHeaderValue = (agreed: boolean | null | undefined) =>
   agreed === true ? "yes" : "no";
+
+/** Both headers for an answer: the version only with an agreement. */
+export const consentHeaders = (
+  consent: { agreed?: boolean | null; version?: string | null } | null | undefined
+): Record<string, string> => ({
+  [CONSENT_HEADER]: consentHeaderValue(consent?.agreed),
+  ...(consent?.agreed === true && consent.version ? { [CONSENT_VERSION_HEADER]: consent.version } : {}),
+});
 
 /** Reads the header as the services do: only "yes" is an agreement. */
 export const consentFromHeader = (value: string | null | undefined): boolean =>

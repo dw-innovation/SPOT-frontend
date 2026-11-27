@@ -3,7 +3,7 @@ import { getServerSession, Session } from "next-auth";
 
 import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
-import { CONSENT_HEADER, consentHeaderValue } from "@/lib/consent";
+import { consentHeaders } from "@/lib/consent";
 import { readConsent } from "@/lib/consent.server";
 import { proxyUpstream } from "@/lib/proxyUpstream";
 import { readJsonObject } from "@/lib/requestBody";
@@ -97,7 +97,7 @@ export const createUpstreamRoute =
       requestId,
       ...errorContext?.(data),
       ...(withConsent
-        ? { headers: { [CONSENT_HEADER]: consentHeaderValue(consent?.agreed) }, consent }
+        ? { headers: consentHeaders(consent), consent }
         : {}),
     });
     if (onDone) {

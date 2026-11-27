@@ -133,12 +133,15 @@ describe("decision I: what users type is stored only with their agreement", () =
     await answer(true);
     await send();
     expect(calls.at(-1)!.headers[CONSENT_HEADER.toLowerCase()]).toBe("yes");
+    // the NLP stores the wording's version too (M6 review)
+    expect(calls.at(-1)!.headers["x-spot-log-consent-version"]).toBe(CONSENT_VERSION);
     expect(lastRecord()).toMatchObject({ consent: true, consentVersion: CONSENT_VERSION, prompt: SENTENCE });
     expect(lastRecord().query).toBeDefined();
 
     await answer(false); // withdrawn
     await send();
     expect(calls.at(-1)!.headers[CONSENT_HEADER.toLowerCase()]).toBe("no");
+    expect(calls.at(-1)!.headers["x-spot-log-consent-version"]).toBeUndefined();
     expect(lastRecord()).toMatchObject({ consent: false });
     expect(lastRecord().prompt).toBeUndefined();
 
@@ -186,6 +189,8 @@ describe("decision I: what users type is stored only with their agreement", () =
 
   it("SG-P2: a message declined as self-harm is stored without text even with the agreement", async () => {
     vi.stubEnv("SPOT_CHAT_API", "http://chat.example");
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const logged = () => log.mock.calls.filter((args) => JSON.stringify(args).includes("a message in distress"));
     await answer(true);
     const refusal = { category: "self_harm", locked: true, url: "https://findahelpline.com", helplines: [] };
     const calls = stubServices({ ...CHAT_ANSWER, changed: false, refusal, query: { area: { type: "bbox" }, entities: [] } });
@@ -196,10 +201,15 @@ describe("decision I: what users type is stored only with their agreement", () =
     // RM pkg5: a declined message is never converted into a search (no tag search call)
     expect(calls.map((c) => c.url)).toEqual(["http://chat.example/chat"]);
     expect((await response.json()).imr.nodes).toEqual([]);
+    // nor in the platform log (it was printed before the refusal was known: M6 review)
+    expect(logged()).toHaveLength(0);
+    // the chat's rate limit counts per user
+    expect(calls[0].headers["x-spot-user"]).toBe(lastRecord().userId);
 
     vi.stubEnv("LOG_SELF_HARM_TEXT", "on");
     await send({ sentence: "a message in distress" });
     expect(lastRecord().prompt).toBe("a message in distress");
+    expect(logged()).toHaveLength(1);
   });
 
   it("an error record keeps the prompt and the search only with the agreement", async () => {
@@ -209,6 +219,9 @@ describe("decision I: what users type is stored only with their agreement", () =
       source: "server" as const,
       prompt: SENTENCE,
       spotQuery: IMR,
+      message: `imrInvalid: no bundle for '${SENTENCE}'`,
+      stack: `Error: no bundle for '${SENTENCE}'\n    at route`,
+      status: 502,
       userId: "u1",
     };
     await persistErrorReport(report);
@@ -222,7 +235,13 @@ describe("decision I: what users type is stored only with their agreement", () =
     expect(without).toMatchObject({ consent: false });
     expect(without.prompt).toBeUndefined();
     expect(without.spotQuery).toBeUndefined();
+    // the message and the stack can quote the user's text (M6 review)
+    expect(without.message).toBeUndefined();
+    expect(without.stack).toBeUndefined();
+    expect(without).toMatchObject({ errorType: "upstreamError", status: 502 });
+    expect(JSON.stringify(without)).not.toContain(SENTENCE);
     expect(withText).toMatchObject({ consent: true, prompt: SENTENCE, consentVersion: CONSENT_VERSION });
+    expect(withText.message).toContain(SENTENCE);
   });
 
   it("FE9: a sentence over 2,000 characters is refused before a service is asked", async () => {

@@ -45,8 +45,11 @@ export const persistErrorReport = async (
     severity: report.severity ?? "error",
     source: report.source,
     route: report.route,
-    message: clip(report.message),
-    stack: clip(report.stack),
+    // An upstream message can quote what the user typed (a name in a schema problem, the
+    // model's output in a parse error), and a stack starts with the message: both only
+    // with the agreement, as the prompt (M6 review).
+    message: withText ? clip(report.message) : undefined,
+    stack: withText ? clip(report.stack) : undefined,
     status: report.status,
     sessionLink: report.sessionLink,
     userId: report.userId,
