@@ -31,6 +31,15 @@ pnpm lint       # eslint . (use lint:fix to autofix)
 `predev` and `prebuild` copy the maplibre worker into `public/maplibre/`; see
 [scripts/copy-maplibre-worker.mjs](scripts/copy-maplibre-worker.mjs) for why.
 
+### The IMR schema
+
+The query API owns the schema of the queries the frontend sends it
+(`kid2-spot-osm-query-api/app/schemas/imr.v1.json`); [schemas/imr.v1.json](schemas/imr.v1.json)
+is a byte-identical copy. `pnpm check:imr-schema` fails when the copy differs from a query API
+checkout next to this one (or the file `IMR_SCHEMA_SOURCE` names; without either it skips that
+part, `--strict` makes that a failure), or when the operators and the node, edge and area types
+in `src/types/spotQuery.ts` differ from the schema's.
+
 ### Known lint debt
 
 `pnpm lint` is green: it reports **0 errors** and ~83 warnings. The warnings are
