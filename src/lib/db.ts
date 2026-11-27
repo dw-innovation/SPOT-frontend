@@ -1,16 +1,13 @@
-import { Db, MongoClient } from "mongodb";
+import { Db } from "mongodb";
 
-let cachedDb: Db;
+import mongoClientPromise from "./mongoClient";
+
 let indexesEnsured = false;
 
-// Function to connect to MongoDB, reusing a cached connection if available
+// The app's database, on the one shared client (lib/mongoClient.ts).
 export async function connectToDatabase(): Promise<Db> {
-  if (cachedDb) return cachedDb;
-
-  const client = await MongoClient.connect(process.env.MONGODB_URI || "");
-  const db = client.db(process.env.MONGODB_DBNAME);
-  cachedDb = db;
-  return db;
+  const client = await mongoClientPromise();
+  return client.db(process.env.MONGODB_DBNAME);
 }
 
 // Create the indexes the analytics dashboard queries against (idempotent).

@@ -84,6 +84,7 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `ENVIRONMENT` | Runtime environment forwarded to the NLP API (`development`, `production`). |
 | `MONGODB_URI` | MongoDB connection string for saved sessions and error reports. |
 | `MONGODB_DBNAME` | MongoDB database name. |
+| `MONGODB_MAX_POOL_SIZE` | Connections of the one shared MongoDB client per server instance (default 10). |
 | `MAPTILER_KEY` | MapTiler key used by the `/api/geocode` route. |
 
 ### Authentication

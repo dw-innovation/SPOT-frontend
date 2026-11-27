@@ -1,17 +1,6 @@
-import { Db, MongoClient } from "mongodb";
 import { NextRequest, NextResponse } from "next/server";
 
-let cachedDb: Db;
-
-// Function to connect to MongoDB, reusing a cached connection if available
-async function connectToDatabase(): Promise<Db> {
-  if (cachedDb) return cachedDb;
-
-  const client = await MongoClient.connect(process.env.MONGODB_URI || "");
-  const db = client.db(process.env.MONGODB_DBNAME);
-  cachedDb = db;
-  return db;
-}
+import { connectToDatabase } from "@/lib/db";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
