@@ -44,7 +44,9 @@ export const saveResultsToFile = (format: "geojson" | "kml") => {
   link.click();
 };
 
-const cleanGeoJSON = (
+// A copy of the results without the properties only the map uses. The live
+// results stay as they are: the map and its popups still read them.
+export const cleanGeoJSON = (
   geoJSON: FeatureCollection<Geometry, GeoJsonProperties>
 ): FeatureCollection<Geometry, GeoJsonProperties> => {
   const propsToRemove = [
@@ -54,12 +56,13 @@ const cleanGeoJSON = (
     "set_name",
   ];
 
-  geoJSON.features = geoJSON.features.map((feature) => ({
-    ...feature,
-    properties: _.omit(feature.properties, propsToRemove),
-  }));
-
-  return geoJSON;
+  return {
+    ...geoJSON,
+    features: geoJSON.features.map((feature) => ({
+      ...feature,
+      properties: _.omit(feature.properties, propsToRemove),
+    })),
+  };
 };
 
 export const createGoogleMapsEmbedUrl = (coordinates: LatLngLiteral) => {
