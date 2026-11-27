@@ -1,0 +1,91 @@
+import { connectToDatabase, ensureIndexes } from "@/lib/db";
+import { compactSpotQuery } from "@/lib/errorRecord";
+
+type Env = Record<string, string | undefined>;
+
+// One record per sentence the app turns into a search, on either path (FE33,
+// INF25). Before, the only trace of a chat-path prompt was a console line in
+// the platform log, kept a short time; the one-shot path is logged by the NLP
+// API (`nlpRequests`), the chat API logs counts only. So a day without
+// prompts, or a path that stopped logging, could not be seen.
+//
+// REQUEST_LOG:
+// - "meta" (default): time, path, status, error type, duration, request id,
+//   the pseudonymous user id and the prompt's length; no text.
+// - "full": also the prompt (cut at 2,000 characters) and the search, its
+//   area as a box (a decision for the team: the records then hold what users
+//   typed, as `nlpRequests` does).
+// - "off": nothing is written.
+export type RequestLogMode = "off" | "meta" | "full";
+
+export const requestLogMode = (env: Env = process.env): RequestLogMode => {
+  const value = env.REQUEST_LOG?.trim().toLowerCase();
+  return value === "off" || value === "full" ? value : "meta";
+};
+
+const MAX_PROMPT_CHARS = 2_000;
+
+export type RequestLogEntry = {
+  route: string;
+  /** "oneshot" = the NLP API, "chat" = the chat API. */
+  path: "oneshot" | "chat";
+  requestId: string;
+  userId?: string;
+  status: number;
+  errorType?: string;
+  durationMs: number;
+  prompt: string;
+  /** The search the answer holds (stored with REQUEST_LOG=full only). */
+  query?: unknown;
+};
+
+/** Writes the record into `requests`. Never throws, and never holds up the answer for long. */
+export const logRequest = async (
+  entry: RequestLogEntry,
+  env: Env = process.env
+): Promise<void> => {
+  const mode = requestLogMode(env);
+  if (mode === "off") return;
+  const doc: Record<string, unknown> = {
+    date: new Date(),
+    route: entry.route,
+    path: entry.path,
+    requestId: entry.requestId,
+    userId: entry.userId,
+    status: entry.status,
+    ok: entry.status < 400,
+    errorType: entry.errorType,
+    durationMs: Math.round(entry.durationMs),
+    promptChars: entry.prompt.length,
+    commit: env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7),
+  };
+  if (mode === "full") {
+    doc.prompt =
+      entry.prompt.length > MAX_PROMPT_CHARS
+        ? `${entry.prompt.slice(0, MAX_PROMPT_CHARS)}…`
+        : entry.prompt;
+    if (entry.query !== undefined) doc.query = compactSpotQuery(entry.query);
+  }
+  try {
+    const db = await connectToDatabase();
+    await ensureIndexes(db);
+    await db.collection("requests").insertOne(doc);
+  } catch (e) {
+    console.error("logRequest failed:", e);
+  }
+};
+
+/** The errorType of an error answer, and the search of a good one, read from a copy. */
+export const readAnswer = async (
+  response: Response
+): Promise<{ errorType?: string; query?: unknown }> => {
+  const body = await response
+    .clone()
+    .json()
+    .catch(() => undefined);
+  if (!body || typeof body !== "object") return {};
+  const { errorType, imr } = body as { errorType?: unknown; imr?: unknown };
+  return response.ok
+    ? { query: imr }
+    : { errorType: typeof errorType === "string" ? errorType : undefined };
+};

@@ -12,6 +12,7 @@ import { persistErrorReport } from "@/lib/errorReporting.server";
 import { nlpModel } from "@/lib/nlpModel";
 import { readJsonObject } from "@/lib/requestBody";
 import { REQUEST_ID_HEADER, requestIdFrom } from "@/lib/requestContext";
+import { logRequest, readAnswer } from "@/lib/requestLog.server";
 import { ChatQuery } from "@/types/chatQuery";
 
 export const maxDuration = 60;
@@ -32,6 +33,20 @@ const transformWithNlpApi = createUpstreamRoute({
     prompt: typeof data.sentence === "string" ? data.sentence : undefined,
   }),
   logRequestBody: true,
+  onDone: async ({ data, session, requestId, response, durationMs }) => {
+    const { errorType, query } = await readAnswer(response);
+    await logRequest({
+      route: ROUTE,
+      path: "oneshot",
+      requestId,
+      userId: anonymizeUser(session),
+      status: response.status,
+      errorType,
+      durationMs,
+      prompt: typeof data.sentence === "string" ? data.sentence : "",
+      query,
+    });
+  },
 });
 
 const errorResponse = (message: string, status: number, requestId?: string) =>
@@ -52,6 +67,26 @@ const transformWithChatApi = async (req: NextRequest) => {
     return errorResponse("emptySentence", 400, requestId);
   }
   console.log({ sentence, username: anonymizeUser(session) });
+  const started = Date.now();
+  // Every answer from here on is one record of the request log (FE33).
+  const done = async (
+    response: NextResponse,
+    errorType?: string,
+    query?: unknown
+  ): Promise<NextResponse> => {
+    await logRequest({
+      route: ROUTE,
+      path: "chat",
+      requestId,
+      userId: anonymizeUser(session),
+      status: response.status,
+      errorType,
+      durationMs: Date.now() - started,
+      prompt: sentence,
+      query,
+    });
+    return response;
+  };
 
   const report = (errorType: string, message: string, status: number) =>
     persistErrorReport({
@@ -87,25 +122,24 @@ const transformWithChatApi = async (req: NextRequest) => {
       if (response.status >= 500 || response.status === 401) {
         await report("upstreamError", message, response.status);
       }
-      return errorResponse(
-        message,
-        response.status === 401 ? 500 : response.status,
-        requestId
+      return done(
+        errorResponse(message, response.status === 401 ? 500 : response.status, requestId),
+        response.status >= 500 || response.status === 401 ? "upstreamError" : "upstreamRejected"
       );
     }
 
     const data: { reply: string; query: ChatQuery } = await response.json();
     const imr = await chatQueryToSpotQuery(data.query);
 
-    return NextResponse.json({ ...data, imr, inputSentence: sentence });
+    return done(NextResponse.json({ ...data, imr, inputSentence: sentence }), undefined, imr);
   } catch (error: unknown) {
     const message =
       error instanceof Error ? error.message : "An unexpected error occurred";
     if (error instanceof ChatQueryConversionError) {
-      return errorResponse(message, 400, requestId);
+      return done(errorResponse(message, 400, requestId), "chatQueryConversion");
     }
     await report("upstreamUnreachable", message, 500);
-    return errorResponse(message, 500, requestId);
+    return done(errorResponse(message, 500, requestId), "upstreamUnreachable");
   }
 };
 

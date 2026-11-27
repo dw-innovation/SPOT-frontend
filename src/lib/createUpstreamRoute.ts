@@ -22,6 +22,14 @@ type UpstreamRouteConfig = {
   errorContext?: (data: JsonBody) => { prompt?: string; spotQuery?: unknown };
   /** Logs the outgoing body so prompts stay visible in the platform logs. */
   logRequestBody?: boolean;
+  /** Called with the answer once the service has answered (the request log, FE33). */
+  onDone?: (done: {
+    data: JsonBody;
+    session: Session;
+    requestId: string;
+    response: NextResponse;
+    durationMs: number;
+  }) => Promise<void>;
 };
 
 const unauthenticated = () =>
@@ -43,6 +51,7 @@ export const createUpstreamRoute =
     buildBody,
     errorContext,
     logRequestBody = false,
+    onDone,
   }: UpstreamRouteConfig) =>
   async (req: NextRequest) => {
     const session = await getServerSession(authOptions);
@@ -60,7 +69,8 @@ export const createUpstreamRoute =
 
     if (logRequestBody) console.log(body);
 
-    return proxyUpstream({
+    const started = Date.now();
+    const response = await proxyUpstream({
       route,
       url: url(),
       token,
@@ -69,4 +79,8 @@ export const createUpstreamRoute =
       requestId,
       ...errorContext?.(data),
     });
+    if (onDone) {
+      await onDone({ data, session, requestId, response, durationMs: Date.now() - started });
+    }
+    return response;
   };

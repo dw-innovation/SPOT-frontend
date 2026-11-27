@@ -60,6 +60,8 @@ export const RETENTION = [
   // A share link stops working when its session expires (INF29; FE2 decides
   // the default and which links are made).
   { setting: "SESSION_TTL_DAYS", collection: "sessions", field: "date" },
+  // The request log (FE33).
+  { setting: "REQUEST_LOG_TTL_DAYS", collection: "requests", field: "date" },
 ] as const;
 
 // Create the indexes the analytics dashboard queries against, and the TTL
@@ -77,6 +79,10 @@ export async function ensureIndexes(db: Db, env: Env = process.env): Promise<voi
       // The per-user limit of /api/trackError (FE13).
       { key: { userId: 1, date: -1 } },
     ])
+    .catch((e) => console.error("ensureIndexes failed:", e));
+  await db
+    .collection("requests")
+    .createIndexes([{ key: { date: -1 } }, { key: { path: 1, date: -1 } }])
     .catch((e) => console.error("ensureIndexes failed:", e));
 
   for (const { setting, collection, field } of RETENTION) {

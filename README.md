@@ -87,6 +87,8 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `MONGODB_MAX_POOL_SIZE` | Connections of the one shared MongoDB client per server instance (default 10). |
 | `ERROR_RECORD_TTL_DAYS` | Days an error record (`errors`) is kept; MongoDB deletes it after that (a TTL index on `date`). Unset = kept, as before (a decision for the team). A changed value is applied at the next start. |
 | `SESSION_TTL_DAYS` | Days a saved session (`sessions`, the share links) is kept; unset = kept, as before (a decision for the team). A session body is at most 1 MB. |
+| `REQUEST_LOG` | One record per sentence turned into a search, both paths, in `requests`: `meta` (default: time, path, status, error type, duration, request id, user id, prompt length; no text), `full` (also the prompt and the search, a decision for the team), `off`. |
+| `REQUEST_LOG_TTL_DAYS` | Days a request record is kept; unset = kept. |
 | `MAPTILER_KEY` | MapTiler key used by the `/api/geocode` route. |
 
 ### Authentication
