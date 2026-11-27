@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { toast } from "react-toastify";
 
 import {
   fetchNLToSpotQueryTransformation,
@@ -9,6 +10,17 @@ import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
 import useMapStore from "@/stores/useMapStore";
 import useSpotQueryStore from "@/stores/useSpotQueryStore";
+
+// What the NLP API says it had to leave out of the search, e.g. an object no OSM
+// tags were found for (type "objectDropped"); the chat API sends none.
+const showWarnings = (warnings: unknown) => {
+  if (!Array.isArray(warnings)) return;
+  for (const warning of warnings) {
+    if (typeof warning?.message === "string" && warning.message) {
+      toast.warning(warning.message);
+    }
+  }
+};
 
 const NaturalLanguageTransformationStep = () => {
   const nextStep = useGlobalStore((state) => state.nextStep);
@@ -42,6 +54,7 @@ const NaturalLanguageTransformationStep = () => {
       validateSpotQuery(spotQuery)
         .then(() => {
           setSpotQuery(spotQuery);
+          showWarnings(data.warnings);
           // Only the chat API returns a history; it starts a new chat.
           if (data.history) {
             setChat(data.history, data.query);
