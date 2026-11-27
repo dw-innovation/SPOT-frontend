@@ -14,10 +14,11 @@ import { twMerge } from "tailwind-merge";
 
 import usePersistedStore from "@/stores/usePersistedStore";
 import useResultsStore from "@/stores/useResultsStore";
+import { Set as ResultSet } from "@/types/stores/ResultsStore.interface";
 import { Node, SpotQuery } from "@/types/spotQuery";
 
-import { FILL_COLORS } from "./const/colors";
 import { summarizeResults } from "./results";
+import { assignSetColors } from "./setColors";
 import { parseLength } from "./units";
 
 export const cn = (...inputs: ClassValue[]) => {
@@ -176,21 +177,17 @@ export const setResults = (data: any) => {
   clearSpots();
 
   const existingSets = state.sets;
-  const availableColors = FILL_COLORS.filter(
-    (color) => !existingSets.map((set) => set.fillColor).includes(color)
-  );
-  const shuffledColors = [...availableColors].sort(() => Math.random() - 0.5);
+  const names: string[] = data.sets.distinct_sets.map(String);
+  const colors = assignSetColors(names, existingSets);
 
-  const newSets = data.sets.distinct_sets.map((setName: any, index: number) => {
-    const existingSet = existingSets.find((set) => set.name === setName);
-    return {
-      id: index,
-      name: setName,
-      visible: true,
-      highlighted: false,
-      fillColor: existingSet ? existingSet.fillColor : shuffledColors[index],
-    };
-  });
+  const newSets: ResultSet[] = names.map((setName, index) => ({
+    id: String(index),
+    name: setName,
+    display_name: setName,
+    visible: true,
+    highlighted: false,
+    fillColor: colors[index],
+  }));
 
   setSets(newSets);
 
