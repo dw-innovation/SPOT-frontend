@@ -17,6 +17,7 @@ import useResultsStore from "@/stores/useResultsStore";
 import { Node, SpotQuery } from "@/types/spotQuery";
 
 import { FILL_COLORS } from "./const/colors";
+import { parseLength } from "./units";
 
 export const cn = (...inputs: ClassValue[]) => {
   return twMerge(clsx(inputs));
@@ -151,42 +152,10 @@ export const bboxToGeoJSON = (bbox: number[]) => {
   };
 };
 
-export const distanceToMeters = (distanceStr: string): number => {
-  const conversionRates: { [unit: string]: number } = {
-    m: 1,
-    km: 1000,
-    ft: 0.3048,
-    mile: 1609.34,
-    miles: 1609.34,
-    mi: 1609.34,
-    yd: 0.9144,
-    in: 0.0254,
-    cm: 0.01,
-    mm: 0.001,
-  };
-
-  const match = /([\d.]+)\s?([a-zA-Z]*)/.exec(distanceStr);
-
-  if (!match) {
-    throw new Error(`Invalid format: ${distanceStr}`);
-  }
-
-  const valueStr = match[1];
-  const unit = match[2]?.toLowerCase();
-
-  if (!unit) {
-    return parseInt(valueStr);
-  }
-
-  if (!conversionRates[unit]) {
-    throw new Error(`Unknown distance unit: ${unit}`);
-  }
-
-  const value = parseFloat(valueStr);
-  const distanceMeters = value * conversionRates[unit];
-
-  return distanceMeters;
-};
+// A distance in metres ("200 metres", "1,5 km"), or null when it cannot be
+// read. The units are the query API's (lib/units.ts).
+export const distanceToMeters = (distanceStr: string): number | null =>
+  parseLength(distanceStr);
 
 export const setResults = (data: any) => {
   const state = useResultsStore.getState();
