@@ -17,6 +17,7 @@ import useResultsStore from "@/stores/useResultsStore";
 import { Node, SpotQuery } from "@/types/spotQuery";
 
 import { FILL_COLORS } from "./const/colors";
+import { summarizeResults } from "./results";
 import { parseLength } from "./units";
 
 export const cn = (...inputs: ClassValue[]) => {
@@ -167,6 +168,7 @@ export const setResults = (data: any) => {
     setSets,
     setSearchArea,
     setSpots,
+    setSummary,
   } = state;
 
   clearGeoJSON();
@@ -193,6 +195,7 @@ export const setResults = (data: any) => {
   setSets(newSets);
 
   setGeoJSON(data.results);
+  setSummary(summarizeResults(data));
   const parsedGeoJSON =
     data.area.type === "bbox"
       ? bboxToGeoJSON(data.area.bbox)
