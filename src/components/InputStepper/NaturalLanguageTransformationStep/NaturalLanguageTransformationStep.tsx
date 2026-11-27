@@ -7,6 +7,7 @@ import {
   fetchNLToSpotQueryTransformation,
   validateSpotQuery,
 } from "@/lib/apiServices";
+import { firstAnswerStep } from "@/lib/chat";
 import { transformQueryKey } from "@/lib/promptInput";
 import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
@@ -56,13 +57,23 @@ const NaturalLanguageTransformationStep = () => {
       // if transformation was successful and returned data
       const spotQuery = data.imr;
 
+      const step = firstAnswerStep(data);
       // Nothing to search: the NLP API answers a request map data cannot answer (a travel
       // time, opening hours, prices) with no nodes and a "nothingToSearch" warning. Say so
       // and stop, instead of running an empty search that the query API rejects.
-      if (Array.isArray(spotQuery?.nodes) && spotQuery.nodes.length === 0 && !data.history) {
+      if (step === "nothingToSearch") {
         if (!showWarnings(data.warnings)) {
           toast.warning("This request has nothing to search on the map.");
         }
+        setSearchActive(false);
+        return;
+      }
+      // The chat answered without a search (a question back): show its reply and wait
+      // for the next message, which searches once it has something to search. The empty
+      // query replaces the last search, so the next message does not refine that one.
+      if (step === "chatOnly") {
+        setSpotQuery(spotQuery);
+        setChat(data.history, data.query);
         setSearchActive(false);
         return;
       }

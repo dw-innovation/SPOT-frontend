@@ -52,9 +52,37 @@ export const syncChatQuery = (
 };
 
 /**
+ * What the first step does with the answer to a new sentence:
+ * - "search": validate it, pick the area and run it;
+ * - "nothingToSearch": the NLP API found nothing to search (a request map
+ *   data cannot answer): say so and stop;
+ * - "chatOnly": the chat answered without a search, e.g. with a question
+ *   back: show its reply and wait for the next message. It used to run the
+ *   empty query as a search of the map view.
+ */
+export const firstAnswerStep = (data: {
+  imr?: { nodes?: unknown };
+  history?: unknown;
+}): "search" | "nothingToSearch" | "chatOnly" => {
+  const nodes = data?.imr?.nodes;
+  if (!Array.isArray(nodes) || nodes.length > 0) return "search";
+  return Array.isArray(data.history) ? "chatOnly" : "nothingToSearch";
+};
+
+/** Whether the query's area has the outline or box a search needs. */
+export const hasSearchArea = (area: SpotQuery["area"] | undefined): boolean =>
+  area?.type === "area"
+    ? !!area.geometry
+    : area?.type === "bbox" && Array.isArray(area.bbox) && area.bbox.length === 4;
+
+/**
  * Merges the SpotQuery of a chat turn into the current one. Entities the turn
  * left unchanged keep their current node, so filters edited in the panel
  * survive, and an unchanged area keeps its selected geometry.
+ *
+ * `areaChanged` says the area has to be set again: the chat changed it, or
+ * the current query has none yet (the chat's first answer was a question
+ * back, so nothing was searched and no area was picked).
  */
 export const mergeChatTurn = ({
   current,
@@ -67,7 +95,8 @@ export const mergeChatTurn = ({
   received: ChatQuery;
   imr: SpotQuery;
 }): { spotQuery: SpotQuery; areaChanged: boolean } => {
-  const areaChanged = !_.isEqual(sent.area, received.area);
+  const areaChanged =
+    !_.isEqual(sent.area, received.area) || !hasSearchArea(current.area);
   const sentById = new Map(sent.entities.map((e) => [e.id, e]));
 
   const nodes = imr.nodes.map((node) => {
