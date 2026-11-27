@@ -2,6 +2,8 @@ import { Db } from "mongodb";
 
 import mongoClientPromise from "./mongoClient";
 
+type Env = Record<string, string | undefined>;
+
 let indexesEnsured = false;
 
 // The app's database, on the one shared client (lib/mongoClient.ts).
@@ -10,8 +12,56 @@ export async function connectToDatabase(): Promise<Db> {
   return client.db(process.env.MONGODB_DBNAME);
 }
 
-// Create the indexes the analytics dashboard queries against (idempotent).
-export async function ensureIndexes(db: Db): Promise<void> {
+/**
+ * Days from a retention setting: a positive number, or undefined when the
+ * setting is unset or empty (records are kept, as before). Zero, negative or
+ * unreadable values are refused (logged): a TTL of 0 would delete every
+ * record about a minute after it is written.
+ */
+export const ttlDays = (name: string, env: Env = process.env): number | undefined => {
+  const raw = env[name]?.trim();
+  if (!raw) return undefined;
+  const days = Number(raw);
+  if (!Number.isFinite(days) || days <= 0) {
+    console.error(`${name}=${raw} is not a number of days above 0; records are kept`);
+    return undefined;
+  }
+  return days;
+};
+
+/**
+ * A TTL index: MongoDB deletes a document `days` after its `field` (a date).
+ * A changed number of days is applied with collMod (createIndex alone fails
+ * with IndexOptionsConflict and the old expiry would silently stay).
+ */
+export async function ensureTtlIndex(
+  db: Db,
+  collection: string,
+  field: string,
+  days: number
+): Promise<void> {
+  const name = `${field}_ttl`;
+  const expireAfterSeconds = Math.round(days * 86_400);
+  try {
+    await db.collection(collection).createIndex({ [field]: 1 }, { name, expireAfterSeconds });
+  } catch (e) {
+    const code = (e as { code?: number }).code;
+    // 85 IndexOptionsConflict, 86 IndexKeySpecsConflict: the index exists
+    // with another expiry.
+    if (code !== 85 && code !== 86) throw e;
+    await db.command({ collMod: collection, index: { name, expireAfterSeconds } });
+  }
+}
+
+// What each collection's retention setting deletes by (INF38, INF29, FE33).
+// Unset keeps the documents, as before: a decision for the team.
+export const RETENTION = [
+  { setting: "ERROR_RECORD_TTL_DAYS", collection: "errors", field: "date" },
+] as const;
+
+// Create the indexes the analytics dashboard queries against, and the TTL
+// indexes of the retention settings (idempotent, once per server instance).
+export async function ensureIndexes(db: Db, env: Env = process.env): Promise<void> {
   if (indexesEnsured) return;
   indexesEnsured = true;
 
@@ -25,4 +75,17 @@ export async function ensureIndexes(db: Db): Promise<void> {
       { key: { userId: 1, date: -1 } },
     ])
     .catch((e) => console.error("ensureIndexes failed:", e));
+
+  for (const { setting, collection, field } of RETENTION) {
+    const days = ttlDays(setting, env);
+    if (days === undefined) continue;
+    await ensureTtlIndex(db, collection, field, days).catch((e) =>
+      console.error(`${setting}: the TTL index on ${collection}.${field} failed:`, e)
+    );
+  }
 }
+
+/** For tests: forget that the indexes were made. */
+export const resetIndexesForTests = () => {
+  indexesEnsured = false;
+};

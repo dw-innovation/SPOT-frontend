@@ -1,0 +1,69 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/mongoClient", () => ({ default: async () => ({ db: () => ({}) }) }));
+
+import { ensureIndexes, ensureTtlIndex, resetIndexesForTests, ttlDays } from "@/lib/db";
+
+type Call = { collection: string; key: unknown; options?: Record<string, unknown> };
+
+const fakeDb = (conflict = false) => {
+  const created: Call[] = [];
+  const commands: Record<string, unknown>[] = [];
+  const db = {
+    collection: (collection: string) => ({
+      createIndexes: async () => [],
+      createIndex: async (key: unknown, options?: Record<string, unknown>) => {
+        if (conflict) throw Object.assign(new Error("IndexOptionsConflict"), { code: 85 });
+        created.push({ collection, key, options });
+        return "ok";
+      },
+    }),
+    command: async (command: Record<string, unknown>) => {
+      commands.push(command);
+      return { ok: 1 };
+    },
+  };
+  return { db: db as never, created, commands };
+};
+
+describe("INF38: error records are kept for ERROR_RECORD_TTL_DAYS when it is set", () => {
+  beforeEach(() => resetIndexesForTests());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("reads days above 0 and refuses 0, negatives and junk", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(ttlDays("X", {})).toBeUndefined();
+    expect(ttlDays("X", { X: " " })).toBeUndefined();
+    expect(ttlDays("X", { X: "90" })).toBe(90);
+    expect(ttlDays("X", { X: "0.5" })).toBe(0.5);
+    expect(ttlDays("X", { X: "0" })).toBeUndefined();
+    expect(ttlDays("X", { X: "-3" })).toBeUndefined();
+    expect(ttlDays("X", { X: "ninety" })).toBeUndefined();
+  });
+
+  it("makes a TTL index on errors.date when set", async () => {
+    const { db, created } = fakeDb();
+    await ensureIndexes(db, { ERROR_RECORD_TTL_DAYS: "30" });
+    expect(created).toEqual([
+      {
+        collection: "errors",
+        key: { date: 1 },
+        options: { name: "date_ttl", expireAfterSeconds: 30 * 86_400 },
+      },
+    ]);
+  });
+
+  it("keeps records as before when unset", async () => {
+    const { db, created } = fakeDb();
+    await ensureIndexes(db, {});
+    expect(created).toEqual([]);
+  });
+
+  it("applies a changed number of days with collMod", async () => {
+    const { db, commands } = fakeDb(true);
+    await ensureTtlIndex(db, "errors", "date", 7);
+    expect(commands).toEqual([
+      { collMod: "errors", index: { name: "date_ttl", expireAfterSeconds: 7 * 86_400 } },
+    ]);
+  });
+});
