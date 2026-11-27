@@ -8,6 +8,7 @@ import { createTransport } from "nodemailer";
 
 import { findSharedAccount } from "./credentials";
 import mongoClientPromise from "./mongoClient";
+import { testSignInProviders } from "./testSignIn";
 
 // Email sign-in can be limited to a comma-separated list of domains via
 // EMAIL_ALLOWED_DOMAINS (e.g. "dw.com,dot.studio" for the pilot on production).
@@ -138,6 +139,8 @@ export const authOptions: NextAuthOptions = {
         }
       },
     }),
+    // Only in development with SPOT_TEST_SIGN_IN=1 (lib/testSignIn.ts).
+    ...testSignInProviders(),
   ],
   callbacks: {
     // Magic-link users have an email but no name, and the API routes identify

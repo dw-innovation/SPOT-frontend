@@ -102,6 +102,7 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `TEST_ACCOUNTS` | Comma-separated user names or emails of shared test accounts; they keep their name as user id in the logs. |
 | `USER_ID_SCHEME` | Unset or `account` = user ids are a salted hash of the account (email or user name); `name` = the old ids from the display name. |
 | `HTTP_BASIC_AUTH` | Optional `"user:pass"` basic-auth gate for the whole site (see `src/proxy.ts`). |
+| `SPOT_TEST_SIGN_IN` | `1` adds a sign-in without password (`test-sign-in`, user `e2e-test`) for the browser smoke test against a local stack. Ignored when `NODE_ENV` is `production` (every `next build`). |
 
 ### Client (`NEXT_PUBLIC_*`, inlined at build time)
 
