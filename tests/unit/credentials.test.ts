@@ -34,3 +34,15 @@ describe("FE24: shared-account passwords", () => {
     expect(findSharedAccount(undefined, "a", "1")).toBeNull();
   });
 });
+
+describe("a scrypt secret that does not read matches nothing (review of M5)", () => {
+  it("never takes the hash text itself as the password", async () => {
+    const { passwordMatches, hashPassword } = await import("@/lib/credentials");
+    const cut = hashPassword("pw", "0011aabb").slice(0, -2);
+    expect(passwordMatches(cut, cut)).toBe(false);
+    expect(passwordMatches(cut, "pw")).toBe(false);
+    const upper = hashPassword("pw", "0011aabb").replace(/:([0-9a-f]+)$/, (_, hex) => `:${hex.toUpperCase()}`);
+    expect(passwordMatches(upper, "pw")).toBe(true);
+    expect(passwordMatches(`${hashPassword("pw", "0011aabb")} `, "pw")).toBe(true);
+  });
+});

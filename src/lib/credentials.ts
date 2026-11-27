@@ -27,12 +27,15 @@ export const hashPassword = (password: string, salt: string): string =>
   `scrypt:${salt}:${scryptSync(password, salt, 32).toString("hex")}`;
 
 export const passwordMatches = (secret: string, given: string): boolean => {
-  const scrypt = /^scrypt:([^:]+):([0-9a-f]{64})$/.exec(secret);
+  const scrypt = /^scrypt:([^:]+):([0-9a-f]{64})$/i.exec(secret.trim());
   if (scrypt) {
     const expected = Buffer.from(scrypt[2], "hex");
     const actual = scryptSync(given, scrypt[1], 32);
     return timingSafeEqual(expected, actual);
   }
+  // A hash that does not read (cut short, a salt with ":") matches nothing: it must
+  // never become the password itself.
+  if (secret.trim().toLowerCase().startsWith("scrypt:")) return false;
   return timingSafeEqual(digest(secret), digest(given));
 };
 
