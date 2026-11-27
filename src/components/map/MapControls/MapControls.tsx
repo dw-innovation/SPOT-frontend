@@ -18,6 +18,7 @@ const MapControls = () => {
     <div className="flex flex-col w-fit">
       <ControlButton
         onClick={() => map.getZoom() > 0 && map.zoomOut()}
+        label="Zoom out"
         className="rounded-b-none"
       >
         <MinusIcon />
@@ -27,6 +28,7 @@ const MapControls = () => {
 
       <ControlButton
         onClick={() => map.getZoom() < 19 && map.zoomIn()}
+        label="Zoom in"
         className="rounded-t-none"
       >
         <PlusIcon />

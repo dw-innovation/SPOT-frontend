@@ -56,6 +56,7 @@ const LayerItem = ({ value, name }: Props) => {
             ref={triggerRef}
             onClick={() => handleLayerItemClick(value)}
             className="h-10 aspect-square"
+            aria-label={`Base map: ${value}`}
           >
             <Image
               src={
