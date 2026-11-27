@@ -82,6 +82,8 @@ vi.mock("@/lib/db", () => ({
         counted.push(filter);
         return recentCount;
       },
+      // The users of these tests agreed that what they type is stored (decision I).
+      findOne: async () => ({ _id: "user", agreed: true, version: "draft" }),
     }),
   }),
   ensureIndexes: async () => undefined,
@@ -113,6 +115,7 @@ describe("FE13: error records are capped and written by signed-in users only", (
       severity: "error",
       source: "server",
       spotQuery: AREA_QUERY,
+      consent: { agreed: true, version: "draft" },
     });
     expect(inserted).toHaveLength(1);
     const stored = JSON.stringify(inserted[0]);

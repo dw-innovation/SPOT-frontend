@@ -88,8 +88,9 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `MONGODB_DBNAME` | MongoDB database name. |
 | `MONGODB_MAX_POOL_SIZE` | Connections of the one shared MongoDB client per server instance (default 10). |
 | `ERROR_RECORD_TTL_DAYS` | Days an error record (`errors`) is kept; MongoDB deletes it after that (a TTL index on `date`). Unset = kept, as before (a decision for the team). A changed value is applied at the next start. |
-| `SESSION_TTL_DAYS` | Days a saved session (`sessions`, the share links) is kept; unset = kept, as before (a decision for the team). A session body is at most 1 MB. |
-| `REQUEST_LOG` | One record per sentence turned into a search, both paths, in `requests`: `meta` (default: time, path, status, error type, duration, request id, user id, prompt length; no text), `full` (also the prompt and the search, a decision for the team), `off`. |
+| `SESSION_TTL_DAYS` | Days a share link (a saved session in `sessions`) works: 30 by default (FE2), `keep` keeps them without expiry. A session stores its owner's pseudonymous id; an error no longer makes one. A session body is at most 1 MB. |
+| `REQUEST_LOG` | One record per sentence turned into a search, both paths, in `requests`: `consent` (default: the prompt and the search for users who agreed that what they type is stored, no text for the others), `meta` (never any text: time, path, status, error type, duration, request id, user id, prompt length), `full` (text for everyone, agreed or not: **the local stack only**), `off`. Every record carries `consent` and `consentVersion`; error records (`errors`) keep the prompt and the search by the same rule. |
+| `LOG_SELF_HARM_TEXT` | `on` stores the text of a message the chat declined as self-harm for users who agreed (health data, a decision for the team); unset = never stored. |
 | `REQUEST_LOG_TTL_DAYS` | Days a request record is kept; unset = kept. |
 | `MAPTILER_KEY` | MapTiler key used by the `/api/geocode` route. |
 
@@ -102,7 +103,8 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `CREDENTIALS` | Shared accounts, `"user1:secret1;user2:secret2"`. A secret is the password or, better, its hash from `node scripts/hash-password.mjs` (`scrypt:<salt>:<hex>`); compared in constant time. |
 | `MAIL_ACCOUNT` | From address of sign-in code mails (e.g. `no-reply@findthatspot.io`). |
 | `MAIL_IMAP`, `MAIL_PORT` | Mail server host and SMTP port (465 = implicit TLS) used to send sign-in codes. |
-| `EMAIL_ALLOWED_DOMAINS` | Comma-separated email domains allowed to sign in by code (e.g. `dw.com,dot.studio`). Unset or `*` = all addresses. |
+| `EMAIL_ALLOWED_DOMAINS` | Comma-separated email domains allowed to sign in by code (e.g. `dw.com,dot.studio`). Unset or `*` = all addresses (who may sign in is a decision for the team). |
+| `SIGN_IN_LIMIT` | Sign-in attempts (passwords and code requests) per account in 15 minutes, counted in `signin_attempts` by a hash of the account: 10 by default, `off` switches it off (FE9). |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | Login of the mailbox that sends them. |
 | `APP_SALT` | Salt used to pseudonymise usernames before they reach the backends. |
 | `TEST_ACCOUNTS` | Comma-separated user names or emails of shared test accounts; they keep their name as user id in the logs. |
@@ -126,7 +128,7 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Google Maps key for the Street View pane. |
 | `NEXT_PUBLIC_NOMINATIM_API` | Nominatim endpoint for address search. |
 | `NEXT_PUBLIC_TAG_INFO_API` | taginfo endpoint used for OSM tag autocomplete. |
-| `NEXT_PUBLIC_MATOMO_URL`, `NEXT_PUBLIC_MATOMO_SITE_ID` | Matomo analytics. |
+| `NEXT_PUBLIC_MATOMO_URL`, `NEXT_PUBLIC_MATOMO_SITE_ID` | Matomo analytics: off for every user until they switch it on in the privacy text (FE3; an older stored "on" is reset once); events carry fixed names only, never what the user typed, session, area or place names. |
 
 ---
 
@@ -139,6 +141,22 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
   - Google Maps & Street View
   - OpenStreetMap
   - Export to GeoJSON / KML
+
+### Safeguards and privacy
+
+- **The user's agreement to store what they type.** Before the first message the app shows the AI notice and
+  asks whether what the user types may be stored (two equal buttons; no message is sent before an answer). The
+  answer is kept per user in `consents` (pseudonymous user id, the answer, the time, the wording's version and the
+  last 50 answers) through `/api/consent` (GET, POST `{agreed}`), and can be withdrawn or given again from the
+  Actions menu (Privacy). Every request to the NLP and the chat API carries `X-Spot-Log-Consent: yes|no`; without
+  the agreement no record holds text (`REQUEST_LOG`), and the platform log gets the prompt only with it. The
+  wording (`src/lib/consent.ts`, `CONSENT_VERSION`) is a draft for legal review.
+- **Declined messages** (the chat API's `refusal`): never searched; a self-harm reply gets a help card with the
+  helpline directory link and tap-to-call numbers (the country from the browser's language goes to the chat API
+  for it, not logged); a harmful purpose closes the chat with a "Start a new chat" button.
+- **Replies are plain text** (no Markdown, links or images), in a polite live region a screen reader reads out.
+- Map attribution on every base map; Google Street View loads only when it is opened; a sentence is at most 2,000
+  characters.
 
 ---
 

@@ -56,11 +56,12 @@ describe("FE33: every sentence turned into a search leaves one request record", 
     vi.unstubAllEnvs();
   });
 
-  it("reads REQUEST_LOG, meta by default", () => {
-    expect(requestLogMode({})).toBe("meta");
+  it("reads REQUEST_LOG, consent by default (decision I; meta before)", () => {
+    expect(requestLogMode({})).toBe("consent");
     expect(requestLogMode({ REQUEST_LOG: "FULL" })).toBe("full");
     expect(requestLogMode({ REQUEST_LOG: "off" })).toBe("off");
-    expect(requestLogMode({ REQUEST_LOG: "yes" })).toBe("meta");
+    expect(requestLogMode({ REQUEST_LOG: "meta" })).toBe("meta");
+    expect(requestLogMode({ REQUEST_LOG: "yes" })).toBe("consent");
   });
 
   it("one-shot path, meta: time, path, status, duration and ids, but no text", async () => {

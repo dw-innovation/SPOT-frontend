@@ -1,3 +1,4 @@
+import { selfHarmTextAllowed } from "@/lib/consent.server";
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
 import { compactSpotQuery } from "@/lib/errorRecord";
 
@@ -10,17 +11,32 @@ type Env = Record<string, string | undefined>;
 // prompts, or a path that stopped logging, could not be seen.
 //
 // REQUEST_LOG:
-// - "meta" (default): time, path, status, error type, duration, request id,
-//   the pseudonymous user id and the prompt's length; no text.
-// - "full": also the prompt (cut at 2,000 characters) and the search, its
-//   area as a box (a decision for the team: the records then hold what users
-//   typed, as `nlpRequests` does).
+// - "consent" (default): the text (the prompt, cut at 2,000 characters, and
+//   the search, its area as a box) for users who agreed to it being stored,
+//   no text for the others (lib/consent.ts).
+// - "meta": never any text: time, path, status, error type, duration,
+//   request id, the pseudonymous user id and the prompt's length.
+// - "full": the text for everyone, agreed or not: for the local stack only.
 // - "off": nothing is written.
-export type RequestLogMode = "off" | "meta" | "full";
+// Every record says whether the user agreed (`consent`, `consentVersion`).
+// A message declined as self-harm is stored without text unless
+// LOG_SELF_HARM_TEXT=on (safeguards P2; health data, a decision for the team).
+export type RequestLogMode = "off" | "meta" | "consent" | "full";
 
 export const requestLogMode = (env: Env = process.env): RequestLogMode => {
   const value = env.REQUEST_LOG?.trim().toLowerCase();
-  return value === "off" || value === "full" ? value : "meta";
+  return value === "off" || value === "full" || value === "meta" ? value : "consent";
+};
+
+/** Whether a record may hold what the user typed. */
+export const storesText = (
+  { consent, selfHarm = false }: { consent?: boolean; selfHarm?: boolean },
+  env: Env = process.env
+): boolean => {
+  const mode = requestLogMode(env);
+  if (mode === "off" || mode === "meta") return false;
+  if (selfHarm && !selfHarmTextAllowed(env)) return false;
+  return mode === "full" || consent === true;
 };
 
 const MAX_PROMPT_CHARS = 2_000;
@@ -35,8 +51,16 @@ export type RequestLogEntry = {
   errorType?: string;
   durationMs: number;
   prompt: string;
-  /** The search the answer holds (stored with REQUEST_LOG=full only). */
+  /** The search the answer holds (stored only with the text). */
   query?: unknown;
+  /** Whether the user agreed that what they type is stored. */
+  consent?: boolean;
+  /** The wording's version the user answered (lib/consent.ts). */
+  consentVersion?: string;
+  /** The chat declined the message: its refusal category. */
+  refusal?: string;
+  /** The message was declined as self-harm (the chat's refusal). */
+  selfHarm?: boolean;
 };
 
 /** How long an answer waits for its record to be written (ms). */
@@ -61,8 +85,11 @@ export const logRequest = async (
     durationMs: Math.round(entry.durationMs),
     promptChars: entry.prompt.length,
     commit: env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7),
+    consent: entry.consent === true,
+    consentVersion: entry.consentVersion,
+    refusal: entry.refusal,
   };
-  if (mode === "full") {
+  if (storesText(entry, env)) {
     doc.prompt =
       entry.prompt.length > MAX_PROMPT_CHARS
         ? `${entry.prompt.slice(0, MAX_PROMPT_CHARS)}…`

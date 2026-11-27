@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession, Session } from "next-auth";
 
+import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
+import { CONSENT_HEADER, consentHeaderValue } from "@/lib/consent";
+import { readConsent } from "@/lib/consent.server";
 import { proxyUpstream } from "@/lib/proxyUpstream";
 import { readJsonObject } from "@/lib/requestBody";
 import { requestIdFrom } from "@/lib/requestContext";
+import { storesText } from "@/lib/requestLog.server";
 
 type JsonBody = Record<string, unknown>;
 
@@ -19,7 +23,16 @@ type UpstreamRouteConfig = {
   buildBody?: (data: JsonBody, session: Session) => unknown;
   /** Extra context attached to error reports to make failures reproducible. */
   errorContext?: (data: JsonBody) => { prompt?: string; spotQuery?: unknown };
-  /** Logs the outgoing body so prompts stay visible in the platform logs. */
+  /**
+   * Reads the user's agreement to store what they type, sends it to the
+   * service (CONSENT_HEADER) and keeps text in the error record only with it.
+   */
+  withConsent?: boolean;
+  /**
+   * Prints the outgoing body (the prompt) to the platform log, only for users
+   * who agreed that what they type is stored (decision I; it printed every
+   * prompt before).
+   */
   logRequestBody?: boolean;
   /** Called with the answer once the service has answered (the request log, FE33). */
   onDone?: (done: {
@@ -28,6 +41,7 @@ type UpstreamRouteConfig = {
     requestId: string;
     response: NextResponse;
     durationMs: number;
+    consent?: { agreed: boolean; version?: string };
   }) => Promise<void>;
 };
 
@@ -49,6 +63,7 @@ export const createUpstreamRoute =
     requireUsername = false,
     buildBody,
     errorContext,
+    withConsent = false,
     logRequestBody = false,
     onDone,
   }: UpstreamRouteConfig) =>
@@ -65,7 +80,13 @@ export const createUpstreamRoute =
     const data: JsonBody = parsed.data;
     const body = buildBody ? buildBody(data, session) : data;
 
-    if (logRequestBody) console.log(body);
+    let consent: { agreed: boolean; version?: string } | undefined;
+    if (withConsent) {
+      const stored = await readConsent(anonymizeUser(session));
+      consent = { agreed: stored?.agreed === true, version: stored?.version };
+    }
+
+    if (logRequestBody && storesText({ consent: consent?.agreed })) console.log(body);
 
     const started = Date.now();
     const response = await proxyUpstream({
@@ -75,9 +96,19 @@ export const createUpstreamRoute =
       session,
       requestId,
       ...errorContext?.(data),
+      ...(withConsent
+        ? { headers: { [CONSENT_HEADER]: consentHeaderValue(consent?.agreed) }, consent }
+        : {}),
     });
     if (onDone) {
-      await onDone({ data, session, requestId, response, durationMs: Date.now() - started });
+      await onDone({
+        data,
+        session,
+        requestId,
+        response,
+        durationMs: Date.now() - started,
+        consent,
+      });
     }
     return response;
   };

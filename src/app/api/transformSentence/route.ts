@@ -7,12 +7,14 @@ import {
   ChatQueryConversionError,
   chatQueryToSpotQuery,
 } from "@/lib/chatQuery.server";
+import { CONSENT_HEADER, consentHeaderValue } from "@/lib/consent";
+import { readConsent } from "@/lib/consent.server";
 import { createUpstreamRoute } from "@/lib/createUpstreamRoute";
 import { persistErrorReport } from "@/lib/errorReporting.server";
 import { nlpModel } from "@/lib/nlpModel";
 import { readJsonObject } from "@/lib/requestBody";
 import { REQUEST_ID_HEADER, requestIdFrom } from "@/lib/requestContext";
-import { logRequest, readAnswer } from "@/lib/requestLog.server";
+import { logRequest, readAnswer, storesText } from "@/lib/requestLog.server";
 import { serviceAuthHeaders } from "@/lib/serviceToken.server";
 import { ChatQuery } from "@/types/chatQuery";
 
@@ -20,11 +22,23 @@ export const maxDuration = 60;
 
 const ROUTE = "/api/transformSentence";
 
+// The NLP and the chat API take at most 2,000 characters; a longer sentence is
+// refused here, before a service is asked (FE9).
+export const MAX_SENTENCE_CHARS = 2_000;
+
+const tooLong = (sentence: unknown) =>
+  typeof sentence === "string" && sentence.length > MAX_SENTENCE_CHARS;
+
+/** A two-letter country code for the chat's helplines (lib/helpCard.ts sends it), or undefined. */
+export const cleanCountry = (country: unknown): string | undefined =>
+  typeof country === "string" && /^[A-Za-z]{2}$/.test(country) ? country.toUpperCase() : undefined;
+
 const transformWithNlpApi = createUpstreamRoute({
   route: ROUTE,
   url: () => `${process.env.NLP_API}/transform-sentence-to-imr`,
   requireUsername: true,
-  buildBody: (data, session) => ({
+  // `country` is for the chat's helplines only; the NLP does not get it.
+  buildBody: ({ country: _country, ...data }, session) => ({
     ...data,
     environment: process.env.ENVIRONMENT || "production",
     username: anonymizeUser(session),
@@ -33,10 +47,14 @@ const transformWithNlpApi = createUpstreamRoute({
   errorContext: (data) => ({
     prompt: typeof data.sentence === "string" ? data.sentence : undefined,
   }),
+  // The user's agreement goes to the NLP, which stores the text only with it.
+  withConsent: true,
   logRequestBody: true,
-  onDone: async ({ data, session, requestId, response, durationMs }) => {
+  onDone: async ({ data, session, requestId, response, durationMs, consent }) => {
     const { errorType, query } = await readAnswer(response);
     await logRequest({
+      consent: consent?.agreed,
+      consentVersion: consent?.version,
       route: ROUTE,
       path: "oneshot",
       requestId,
@@ -67,24 +85,35 @@ const transformWithChatApi = async (req: NextRequest) => {
   if (typeof sentence !== "string" || !sentence.trim()) {
     return errorResponse("emptySentence", 400, requestId);
   }
-  console.log({ sentence, username: anonymizeUser(session) });
+  if (tooLong(sentence)) return errorResponse("promptTooLong", 400, requestId);
+  const country = cleanCountry(body.data.country);
+  const userId = anonymizeUser(session);
+  const stored = await readConsent(userId);
+  const consent = { agreed: stored?.agreed === true, version: stored?.version };
+  // The platform log gets the sentence only from users who agreed (decision I).
+  if (storesText({ consent: consent.agreed })) console.log({ sentence, username: userId });
   const started = Date.now();
   // Every answer from here on is one record of the request log (FE33).
   const done = async (
     response: NextResponse,
     errorType?: string,
-    query?: unknown
+    query?: unknown,
+    refusal?: string
   ): Promise<NextResponse> => {
     await logRequest({
       route: ROUTE,
       path: "chat",
       requestId,
-      userId: anonymizeUser(session),
+      userId,
       status: response.status,
       errorType,
       durationMs: Date.now() - started,
       prompt: sentence,
       query,
+      consent: consent.agreed,
+      consentVersion: consent.version,
+      refusal,
+      selfHarm: refusal === "self_harm",
     });
     return response;
   };
@@ -99,7 +128,8 @@ const transformWithChatApi = async (req: NextRequest) => {
       status,
       prompt: sentence,
       requestId,
-      userId: anonymizeUser(session),
+      userId,
+      consent,
     });
 
   try {
@@ -111,8 +141,16 @@ const transformWithChatApi = async (req: NextRequest) => {
         // the older shared key, still sent when set (the chat accepts the token or the key)
         ...(process.env.SPOT_CHAT_API_KEY ? { "X-API-Key": process.env.SPOT_CHAT_API_KEY } : {}),
         [REQUEST_ID_HEADER]: requestId,
+        // The chat API logs no text either way; sent so every service knows.
+        [CONSENT_HEADER]: consentHeaderValue(consent.agreed),
       },
-      body: JSON.stringify({ message: sentence, query, history }),
+      body: JSON.stringify({
+        message: sentence,
+        query,
+        history,
+        // Only for the self-harm reply's helplines; the chat API does not log it.
+        ...(country ? { country } : {}),
+      }),
     });
 
     if (!response.ok) {
@@ -131,7 +169,19 @@ const transformWithChatApi = async (req: NextRequest) => {
       );
     }
 
-    const data: { reply: string; query: ChatQuery } = await response.json();
+    const data: { reply: string; query: ChatQuery; refusal?: { category?: string } | null } =
+      await response.json();
+    // A declined message never becomes a search (RM pkg5): no tag lookups,
+    // no conversion, an empty search the client stops at.
+    if (data.refusal) {
+      const imr = { area: { type: "bbox" }, nodes: [], edges: [] };
+      return done(
+        NextResponse.json({ ...data, imr, inputSentence: sentence }),
+        undefined,
+        undefined,
+        data.refusal.category ?? "unknown"
+      );
+    }
     const imr = await chatQueryToSpotQuery(data.query);
 
     return done(NextResponse.json({ ...data, imr, inputSentence: sentence }), undefined, imr);
@@ -146,7 +196,18 @@ const transformWithChatApi = async (req: NextRequest) => {
   }
 };
 
+// The one-shot path checks the length before the NLP is asked; the request
+// body is read again by the upstream route.
+const transformOneShot = async (req: NextRequest) => {
+  const copy = req.clone();
+  const body = await copy.json().catch(() => undefined);
+  if (body && tooLong(body.sentence)) {
+    return errorResponse("promptTooLong", 400, requestIdFrom(req.headers));
+  }
+  return transformWithNlpApi(req);
+};
+
 export const POST = (req: NextRequest) =>
   process.env.SPOT_CHAT_API
     ? transformWithChatApi(req)
-    : transformWithNlpApi(req);
+    : transformOneShot(req);

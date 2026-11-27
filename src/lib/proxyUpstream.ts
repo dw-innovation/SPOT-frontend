@@ -16,6 +16,10 @@ type ProxyArgs = {
   spotQuery?: unknown;
   /** Joins this route's error record with the client's and the service's logs. */
   requestId?: string;
+  /** More headers for the service (the user's agreement, lib/consent.ts). */
+  headers?: Record<string, string>;
+  /** The user's answer, already read: the error record keeps text only with it. */
+  consent?: { agreed: boolean; version?: string };
 };
 
 // 4xx answers that are not about the user's input: the NLP's model wrote a
@@ -36,6 +40,8 @@ export const proxyUpstream = async ({
   prompt,
   spotQuery,
   requestId,
+  headers,
+  consent,
 }: ProxyArgs): Promise<NextResponse> => {
   const report = (
     errorType: string,
@@ -55,6 +61,7 @@ export const proxyUpstream = async ({
       spotQuery,
       requestId,
       userId: anonymizeUser(session),
+      consent,
     });
 
   try {
@@ -64,6 +71,7 @@ export const proxyUpstream = async ({
         "Content-Type": "application/json",
         ...serviceAuthHeaders(),
         ...(requestId ? { [REQUEST_ID_HEADER]: requestId } : {}),
+        ...headers,
       },
       body: JSON.stringify(body),
     });

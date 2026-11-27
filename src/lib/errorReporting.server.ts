@@ -1,7 +1,9 @@
 import shortUUID from "short-uuid";
 
+import { readConsent } from "@/lib/consent.server";
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
 import { compactSpotQuery } from "@/lib/errorRecord";
+import { storesText } from "@/lib/requestLog.server";
 import { ErrorReport } from "@/types/errorReport";
 
 const MAX_STRING = 8_000;
@@ -12,13 +14,29 @@ const clip = (value: unknown): string | undefined => {
   return str.length > MAX_STRING ? `${str.slice(0, MAX_STRING)}…` : str;
 };
 
+type ReportInput = Omit<ErrorReport, "id" | "date" | "commit" | "consent" | "consentVersion"> & {
+  /** The user's answer when the caller has read it already; else it is read here. */
+  consent?: { agreed: boolean; version?: string };
+};
+
 // Persist one error document into the `errors` collection.
 // Never throws — error reporting must not break the request that triggered it.
+// The prompt and the search are kept only for users who agreed that what
+// they type is stored (lib/consent.ts); the record says which.
 export const persistErrorReport = async (
-  report: Omit<ErrorReport, "id" | "date" | "commit">
+  report: ReportInput
 ): Promise<string | undefined> => {
   const id = shortUUID.generate();
   const errorType = report.errorType || "Unknown error occurred";
+  const consent =
+    report.consent ??
+    (await readConsent(report.userId).then((c) =>
+      c ? { agreed: c.agreed, version: c.version } : undefined
+    ));
+  const agreed = consent?.agreed === true;
+  // REQUEST_LOG decides as for the request records ("full" keeps the text
+  // for everyone on the local stack, "meta" for nobody).
+  const withText = storesText({ consent: agreed });
 
   const doc: ErrorReport & { error: { params: { errorType: string; sessionLink?: string } } } = {
     id,
@@ -32,9 +50,11 @@ export const persistErrorReport = async (
     status: report.status,
     sessionLink: report.sessionLink,
     userId: report.userId,
-    prompt: clip(report.prompt),
+    prompt: withText ? clip(report.prompt) : undefined,
     // The outline as a box and a hash, never whole (FE13, INF7).
-    spotQuery: compactSpotQuery(report.spotQuery),
+    spotQuery: withText ? compactSpotQuery(report.spotQuery) : undefined,
+    consent: agreed,
+    consentVersion: agreed ? consent?.version : undefined,
     userAgent: clip(report.userAgent),
     requestId: report.requestId,
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7),
