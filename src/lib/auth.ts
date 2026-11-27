@@ -8,6 +8,7 @@ import { createTransport } from "nodemailer";
 
 import { findSharedAccount } from "./credentials";
 import mongoClientPromise from "./mongoClient";
+import { accountKey, overSignInLimit } from "./signInLimit.server";
 import { testSignInProviders } from "./testSignIn";
 
 // Email sign-in can be limited to a comma-separated list of domains via
@@ -125,6 +126,12 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Credentials environment variable not set");
         }
 
+        // At most SIGN_IN_LIMIT tries per account in 15 minutes (FE9).
+        if (username && (await overSignInLimit(accountKey("credentials", username)))) {
+          console.warn("sign-in refused: too many attempts for one account");
+          return null;
+        }
+
         // Constant-time, and the secret may be a scrypt hash (FE24).
         const user = findSharedAccount(envCreds, username, password);
 
@@ -151,8 +158,20 @@ export const authOptions: NextAuthOptions = {
     },
     // Runs when a code is requested (so no mail goes to other addresses) and
     // again when it is redeemed. Credentials logins are unaffected.
-    signIn: ({ account, user }) =>
-      account?.provider !== "email" || isAllowedEmail(user.email),
+    // Who may sign in by email is EMAIL_ALLOWED_DOMAINS (a decision for the
+    // team); a code is sent at most SIGN_IN_LIMIT times per address in 15
+    // minutes (FE9).
+    signIn: async ({ account, user, email }) => {
+      if (account?.provider !== "email") return true;
+      if (!isAllowedEmail(user.email)) return false;
+      if (email?.verificationRequest && user.email) {
+        if (await overSignInLimit(accountKey("email", user.email))) {
+          console.warn("sign-in code refused: too many requests for one address");
+          return false;
+        }
+      }
+      return true;
+    },
   },
   session: {
     strategy: "jwt",
