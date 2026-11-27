@@ -175,17 +175,29 @@ export const convertToLatLng = (input: string): LatLng | null => {
   return window === undefined ? null : new window.L.LatLng(lat, lng);
 };
 
+/**
+ * The smallest polygon (in m²) still drawn as an outline at a zoom level;
+ * smaller ones are drawn as a dot at their centre. The value only changes at
+ * the steps of MINSIZES, so the results layer is rebuilt at those steps and
+ * not at every zoom (FE14).
+ */
+export const minAreaForZoom = (zoomLevel: number): number => {
+  const minSizeObj = MINSIZES.find((size) => zoomLevel <= size.zoomLevel);
+  return minSizeObj
+    ? minSizeObj.minArea
+    : MINSIZES[MINSIZES.length - 1].minArea;
+};
+
 export const deflateGeoJSON = (
   geojson: FeatureCollection,
   zoomLevel: number
+): FeatureCollection => deflateByMinArea(geojson, minAreaForZoom(zoomLevel));
+
+export const deflateByMinArea = (
+  geojson: FeatureCollection,
+  minSize: number
 ): FeatureCollection => {
   if (!geojson) return geojson;
-
-  const minSizeObj = MINSIZES.find((size) => zoomLevel <= size.zoomLevel);
-
-  const minSize = minSizeObj
-    ? minSizeObj.minArea
-    : MINSIZES[MINSIZES.length - 1].minArea;
 
   const deflatedGeoJson = geojson.features.map((feature) => {
     if (
@@ -211,4 +223,23 @@ export const deflateGeoJSON = (
   });
 
   return { ...geojson, features: deflatedGeoJson };
+};
+
+/**
+ * The results layer's data: the features of the visible sets, small polygons
+ * as dots. Depends only on the results, the zoom's step and which sets are
+ * visible, so highlighting a set or zooming within a step keeps the layer.
+ */
+export const visibleResults = (
+  geojson: FeatureCollection,
+  minArea: number,
+  visibleSetNames: string[]
+): FeatureCollection => {
+  const deflated = deflateByMinArea(geojson, minArea);
+  return {
+    ...deflated,
+    features: deflated.features.filter((feature) =>
+      visibleSetNames.includes(feature.properties?.set_name)
+    ),
+  };
 };
