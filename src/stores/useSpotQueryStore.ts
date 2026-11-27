@@ -5,6 +5,7 @@ import {
   addRuleOrGroup,
   removeRuleOrGroup,
   switchOperatorAtPath,
+  updateClusterSetting,
   updateNodeDisplayName,
   updateRuleValue,
   updateSearchAreaName,
@@ -59,6 +60,11 @@ const useSpotQueryStore = create<SpotQueryInterface>((set) => ({
   updateNodeDisplayName: (nodeId, displayName) => {
     set((state) => ({
       spotQuery: updateNodeDisplayName(state.spotQuery, nodeId, displayName),
+    }));
+  },
+  updateClusterSetting: (nodeId, field, raw) => {
+    set((state) => ({
+      spotQuery: updateClusterSetting(state.spotQuery, nodeId, field, raw),
     }));
   },
   switchOperatorAtPath: (nodeId, pathString) => {

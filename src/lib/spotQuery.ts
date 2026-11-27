@@ -1,7 +1,9 @@
 import type { MultiPolygon, Polygon } from "geojson";
 import _ from "lodash";
 
-import { SpotQuery } from "@/types/spotQuery";
+import { FilterNode, LogicFilter, SpotQuery } from "@/types/spotQuery";
+
+import { parseLength } from "./units";
 
 export const updateSearchGeometry = (
   spotQuery: SpotQuery,
@@ -169,4 +171,75 @@ export const updateRuleValue = (
   _.set(clonedSpotQuery, fullPath, newValue);
 
   return clonedSpotQuery;
+};
+
+/** What the editor's "+ group" adds: a group with one rule to fill in. */
+export const NEW_GROUP = (): LogicFilter => ({
+  and: [{ key: "", operator: "=", value: "" }],
+});
+
+const isGroup = (filter: FilterNode): filter is LogicFilter =>
+  "and" in filter || "or" in filter;
+
+const filterProblems = (filters: FilterNode[], name: string): string[] =>
+  filters.flatMap((filter) => {
+    if (isGroup(filter)) {
+      const elements = filter.and ?? filter.or ?? [];
+      return elements.length === 0
+        ? [`${name}: a group has no rules`]
+        : filterProblems(elements, name);
+    }
+    const problems: string[] = [];
+    if (!filter.key?.trim()) problems.push(`${name}: a rule has no OSM key`);
+    if (!filter.value?.trim()) {
+      problems.push(`${name}: a rule has no OSM value (***any*** for any value)`);
+    }
+    return problems;
+  });
+
+/**
+ * What would make the query API refuse the editor's query, one line each.
+ * Empty means Apply may run it (the API still validates it first).
+ */
+export const findQueryProblems = (spotQuery: SpotQuery): string[] =>
+  spotQuery.nodes.flatMap((node) => {
+    const name = node.name || `object ${node.id}`;
+    const problems = filterProblems(node.filters ?? [], name);
+    if (node.type === "cluster") {
+      if (!Number.isInteger(node.minPoints) || node.minPoints < 1) {
+        problems.push(`${name}: min. points must be a whole number of at least 1`);
+      }
+      if (parseLength(node.maxDistance) === null) {
+        problems.push(
+          `${name}: max. distance must be a distance such as 50 m or 0.5 km`
+        );
+      }
+    }
+    return problems;
+  });
+
+/**
+ * Sets a cluster's min. points or max. distance from the editor's field.
+ * Min. points becomes a whole number; anything else is kept as NaN so the
+ * check above names it instead of the old value running unnoticed.
+ */
+export const updateClusterSetting = (
+  spotQuery: SpotQuery,
+  nodeId: number,
+  field: "minPoints" | "maxDistance",
+  raw: string
+): SpotQuery => {
+  const index = spotQuery.nodes.findIndex((node) => node.id === nodeId);
+  const node = spotQuery.nodes[index];
+  if (!node || node.type !== "cluster") return spotQuery;
+
+  const value =
+    field === "minPoints"
+      ? /^\s*\d+\s*$/.test(raw)
+        ? parseInt(raw, 10)
+        : NaN
+      : raw;
+  const nodes = [...spotQuery.nodes];
+  nodes[index] = { ...node, [field]: value };
+  return { ...spotQuery, nodes };
 };
