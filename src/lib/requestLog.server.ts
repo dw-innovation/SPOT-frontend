@@ -39,6 +39,9 @@ export type RequestLogEntry = {
   query?: unknown;
 };
 
+/** How long an answer waits for its record to be written (ms). */
+export const LOG_WAIT_MS = 1_000;
+
 /** Writes the record into `requests`. Never throws, and never holds up the answer for long. */
 export const logRequest = async (
   entry: RequestLogEntry,
@@ -66,13 +69,24 @@ export const logRequest = async (
         : entry.prompt;
     if (entry.query !== undefined) doc.query = compactSpotQuery(entry.query);
   }
-  try {
-    const db = await connectToDatabase();
-    await ensureIndexes(db);
-    await db.collection("requests").insertOne(doc);
-  } catch (e) {
-    console.error("logRequest failed:", e);
-  }
+  const write = (async () => {
+    try {
+      const db = await connectToDatabase();
+      await ensureIndexes(db);
+      await db.collection("requests").insertOne(doc);
+    } catch (e) {
+      console.error("logRequest failed:", e);
+    }
+  })();
+  // A database that does not answer (down: the driver waits 30 s to pick a
+  // server) must not hold up the answer; the write goes on after the wait.
+  await Promise.race([
+    write,
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, LOG_WAIT_MS);
+      timer.unref?.();
+    }),
+  ]);
 };
 
 /** The errorType of an error answer, and the search of a good one, read from a copy. */
