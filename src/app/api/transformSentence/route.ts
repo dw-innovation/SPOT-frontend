@@ -9,6 +9,7 @@ import {
 } from "@/lib/chatQuery.server";
 import { createUpstreamRoute } from "@/lib/createUpstreamRoute";
 import { persistErrorReport } from "@/lib/errorReporting.server";
+import { readJsonObject } from "@/lib/requestBody";
 import { REQUEST_ID_HEADER, requestIdFrom } from "@/lib/requestContext";
 import { ChatQuery } from "@/types/chatQuery";
 
@@ -43,7 +44,9 @@ const transformWithChatApi = async (req: NextRequest) => {
   if (!session?.user?.name) return errorResponse("unauthenticated", 401);
   const requestId = requestIdFrom(req.headers);
 
-  const { sentence, query = null, history = [] } = await req.json();
+  const body = await readJsonObject(req);
+  if (!body.ok) return body.response;
+  const { sentence, query = null, history = [] } = body.data;
   if (typeof sentence !== "string" || !sentence.trim()) {
     return errorResponse("emptySentence", 400, requestId);
   }

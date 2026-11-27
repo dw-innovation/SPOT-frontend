@@ -4,6 +4,7 @@ import { getToken } from "next-auth/jwt";
 
 import { authOptions } from "@/lib/auth";
 import { proxyUpstream } from "@/lib/proxyUpstream";
+import { readJsonObject } from "@/lib/requestBody";
 import { requestIdFrom } from "@/lib/requestContext";
 
 type JsonBody = Record<string, unknown>;
@@ -52,7 +53,9 @@ export const createUpstreamRoute =
     }
 
     const requestId = requestIdFrom(req.headers);
-    const data: JsonBody = await req.json();
+    const parsed = await readJsonObject(req);
+    if (!parsed.ok) return parsed.response;
+    const data: JsonBody = parsed.data;
     const body = buildBody ? buildBody(data, session) : data;
 
     if (logRequestBody) console.log(body);

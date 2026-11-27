@@ -4,6 +4,7 @@ import shortUUID from "short-uuid";
 
 import { authOptions } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/db";
+import { readJsonObject } from "@/lib/requestBody";
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -24,7 +25,9 @@ export async function POST(req: NextRequest) {
   const id = shortUUID.generate();
 
   // Parse the request payload
-  const payload = await req.json();
+  const body = await readJsonObject(req);
+  if (!body.ok) return body.response;
+  const payload = body.data;
 
   // Construct the data object to be inserted into the database
   const data = {
