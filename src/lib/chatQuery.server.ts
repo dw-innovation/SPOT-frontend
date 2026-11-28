@@ -205,7 +205,9 @@ export const uniqueNodeNames = <T extends { name: string }>(nodes: T[]): T[] => 
  * (CAP-c3), or the map view (its box comes later).
  */
 export const chatAreaToSpotArea = (area: ChatQuery["area"]): SpotQuery["area"] => {
-  if (area.type === "area") return { type: "area", value: area.value };
+  if (area.type === "area") {
+    return { type: "area", value: area.value, ...(area.part ? { part: area.part } : {}) };
+  }
   if (area.type === "circle" || area.type === "along") {
     return { type: area.type, value: area.value, radius: area.radius };
   }
@@ -231,6 +233,8 @@ export const chatQueryToSpotQuery = async (
         name: entity.name,
         display_name: [entity.name, ...(entity.alternatives ?? [])].map(displayName).join(" or "),
         filters: await buildFilters(entity, deadline),
+        ...(entity.size && Object.keys(entity.size).length ? { size: entity.size } : {}),
+        ...(entity.top ? { top: entity.top } : {}),
       };
       return entity.type === "cluster"
         ? {

@@ -1,4 +1,4 @@
-import { SpotQuery } from "@/types/spotQuery";
+import { Compass, EdgeOptions, Size, SpotQuery, Top } from "@/types/spotQuery";
 
 // The query format of the SPOT Chat API: entities and properties by name,
 // without OSM filters. See lib/chatQuery.server.ts for the conversion.
@@ -14,9 +14,13 @@ export type ChatEntity = {
   properties?: ChatProperty[];
   minPoints?: number;
   maxDistance?: string;
+  /** CAP-c10: limits on the object's own size ("bigger than 1 ha"). */
+  size?: Size;
+  /** CAP-c13: the n biggest, longest or nearest ("the nearest pharmacy to the station"). */
+  top?: Top;
 };
 
-export type ChatRelation = {
+export type ChatRelation = EdgeOptions & {
   source: number;
   target: number;
   type: string;
@@ -25,7 +29,7 @@ export type ChatRelation = {
 
 export type ChatQuery = {
   area:
-    | { type: "area"; value: string }
+    | { type: "area"; value: string; part?: Compass | "center" }
     | { type: "bbox"; value?: string }
     | { type: "circle" | "along"; value: string; radius: string }
     | { type: "areas"; values: string[] };

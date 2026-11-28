@@ -100,8 +100,44 @@ const SearchSummary = () => {
     ...edges.map((edge, i) =>
       edge.type === "distance" ? (
         <React.Fragment key={`edge-${i}`}>
-          {entityPill(edge.source)} within <Value>{edge.value}</Value> of{" "}
-          {entityPill(edge.target)}
+          {entityPill(edge.source)}
+          {edge.negate ? (
+            <>
+              {" "}
+              with no {entityPill(edge.target)} within <Value>{edge.value}</Value>
+            </>
+          ) : edge.min_count !== undefined || edge.max_count !== undefined ? (
+            <>
+              {" "}
+              with{" "}
+              {edge.min_count !== undefined && edge.max_count === undefined
+                ? `at least ${edge.min_count}`
+                : edge.min_count === undefined
+                  ? `at most ${edge.max_count}`
+                  : `${edge.min_count} to ${edge.max_count}`}{" "}
+              {entityPill(edge.target)} within <Value>{edge.value}</Value>
+            </>
+          ) : (
+            <>
+              {edge.direction ? ` ${edge.direction} of ` : edge.min_value ? (
+                <>
+                  {" "}
+                  <Value>{edge.min_value}</Value> to <Value>{edge.value}</Value> from{" "}
+                </>
+              ) : (
+                <>
+                  {" "}
+                  within <Value>{edge.value}</Value> of{" "}
+                </>
+              )}
+              {entityPill(edge.target)}
+              {edge.direction ? (
+                <>
+                  , within <Value>{edge.value}</Value>
+                </>
+              ) : null}
+            </>
+          )}
         </React.Fragment>
       ) : edge.type === "intersects" ? (
         <React.Fragment key={`edge-${i}`}>
