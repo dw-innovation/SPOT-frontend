@@ -8,6 +8,8 @@ export type ChatProperty = { name: string; operator?: string; value?: string };
 export type ChatEntity = {
   id: number;
   name: string;
+  /** CAP-c12: other kinds of object that count as the same entity ("a cafe or a bar"). */
+  alternatives?: string[];
   type?: "nwr" | "cluster";
   properties?: ChatProperty[];
   minPoints?: number;

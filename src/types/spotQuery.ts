@@ -48,7 +48,14 @@ export type DistanceRelation = {
   value: string;
 };
 
-export type Edge = ContainsRelation | DistanceRelation;
+/** imr.v2 (CAP-c6): the two objects meet or cross (a street and the river it crosses); no direction. */
+export type IntersectsRelation = {
+  source: number;
+  target: number;
+  type: "intersects";
+};
+
+export type Edge = ContainsRelation | DistanceRelation | IntersectsRelation;
 
 export type Node = Cluster | NWR;
 

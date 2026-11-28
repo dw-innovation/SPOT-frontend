@@ -103,6 +103,10 @@ const SearchSummary = () => {
           {entityPill(edge.source)} within <Value>{edge.value}</Value> of{" "}
           {entityPill(edge.target)}
         </React.Fragment>
+      ) : edge.type === "intersects" ? (
+        <React.Fragment key={`edge-${i}`}>
+          {entityPill(edge.source)} meeting or crossing {entityPill(edge.target)}
+        </React.Fragment>
       ) : (
         <React.Fragment key={`edge-${i}`}>
           {entityPill(edge.source)} containing {entityPill(edge.target)}

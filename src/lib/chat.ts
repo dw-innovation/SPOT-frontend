@@ -39,6 +39,9 @@ export const syncChatQuery = (
       id: node.id,
       name: node.name,
       type: node.type,
+      ...(prev?.name === node.name && prev.alternatives?.length
+        ? { alternatives: prev.alternatives }
+        : {}),
       ...(properties?.length ? { properties } : {}),
       ...(node.type === "cluster" && {
         minPoints: node.minPoints,
