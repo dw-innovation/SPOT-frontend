@@ -25,7 +25,7 @@ describe("FE2: share links expire and have an owner", () => {
     expect(sessionTtlDays({})).toBe(30);
     expect(sessionTtlDays({ SESSION_TTL_DAYS: "7" })).toBe(7);
     expect(sessionTtlDays({ SESSION_TTL_DAYS: "keep" })).toBeUndefined();
-    expect(sessionTtlDays({ SESSION_TTL_DAYS: "0" })).toBe(30);
+    expect(() => sessionTtlDays({ SESSION_TTL_DAYS: "0" })).toThrow(/SESSION_TTL_DAYS/);   // 27a: refused, not 30
     const now = new Date("2026-11-27T12:00:00Z");
     expect(sessionExpired(new Date(now.getTime() - 31 * DAY), now, {})).toBe(true);
     expect(sessionExpired(new Date(now.getTime() - 29 * DAY), now, {})).toBe(false);

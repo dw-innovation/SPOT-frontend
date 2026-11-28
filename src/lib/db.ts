@@ -15,16 +15,16 @@ export async function connectToDatabase(): Promise<Db> {
 /**
  * Days from a retention setting: a positive number, or undefined when the
  * setting is unset or empty (records are kept, as before). Zero, negative or
- * unreadable values are refused (logged): a TTL of 0 would delete every
- * record about a minute after it is written.
+ * unreadable values throw (the server does not start, see checkStartSettings):
+ * a TTL of 0 would delete every record about a minute after it is written, and
+ * a junk value used to be logged and then ignored.
  */
 export const ttlDays = (name: string, env: Env = process.env): number | undefined => {
   const raw = env[name]?.trim();
   if (!raw) return undefined;
   const days = Number(raw);
   if (!Number.isFinite(days) || days <= 0) {
-    console.error(`${name}=${raw} is not a number of days above 0; records are kept`);
-    return undefined;
+    throw new Error(`${name}=${raw} is not a number of days above 0; unset it to keep records`);
   }
   return days;
 };
@@ -55,6 +55,30 @@ export async function ensureTtlIndex(
 }
 
 /**
+ * The setting is unset: an expiry index an earlier start made would go on deleting
+ * records against the README ("unset = kept"), so it is dropped, with a log line.
+ * Only an index of this name that has an expiry is touched; never throws.
+ */
+export async function dropTtlIndex(db: Db, collection: string, field: string): Promise<boolean> {
+  const name = `${field}_ttl`;
+  try {
+    const indexes = await db.collection(collection).listIndexes().toArray();
+    const found = indexes.find((index) => index.name === name && typeof index.expireAfterSeconds === "number");
+    if (!found) return false;
+    await db.collection(collection).dropIndex(name);
+    console.warn(
+      `${collection}: the retention setting is unset, dropped the expiry index ${name} (${found.expireAfterSeconds} s); records are no longer deleted by age`
+    );
+    return true;
+  } catch (e) {
+    const code = (e as { code?: number }).code;
+    // 26 NamespaceNotFound (no collection yet), 27 IndexNotFound: nothing to drop
+    if (code !== 26 && code !== 27) console.error(`${collection}: dropping the expiry index ${name} failed:`, e);
+    return false;
+  }
+}
+
+/**
  * Days a share link (a saved session) works (FE2): 30 unless SESSION_TTL_DAYS
  * says otherwise; "keep" (or "never", "off") keeps them, as before.
  */
@@ -64,7 +88,7 @@ export const sessionTtlDays = (env: Env = process.env): number | undefined => {
   const raw = env.SESSION_TTL_DAYS?.trim().toLowerCase();
   if (!raw) return DEFAULT_SESSION_TTL_DAYS;
   if (["keep", "never", "off"].includes(raw)) return undefined;
-  return ttlDays("SESSION_TTL_DAYS", env) ?? DEFAULT_SESSION_TTL_DAYS;
+  return ttlDays("SESSION_TTL_DAYS", env) ?? DEFAULT_SESSION_TTL_DAYS;   // junk throws (at start)
 };
 
 /** Whether a stored session has expired (its link no longer works), by its save date. */
@@ -113,12 +137,39 @@ export async function ensureIndexes(db: Db, env: Env = process.env): Promise<voi
 
   for (const { setting, collection, field } of RETENTION) {
     const days = setting === "SESSION_TTL_DAYS" ? sessionTtlDays(env) : ttlDays(setting, env);
-    if (days === undefined) continue;
+    if (days === undefined) {
+      await dropTtlIndex(db, collection, field);
+      continue;
+    }
     await ensureTtlIndex(db, collection, field, days).catch((e) =>
       console.error(`${setting}: the TTL index on ${collection}.${field} failed:`, e)
     );
   }
 }
+
+/**
+ * What the server checks at start (instrumentation.ts): a junk retention or timeout setting stops it
+ * with a message naming the setting, instead of being logged or replaced by a default silently.
+ */
+export const checkStartSettings = (env: Env = process.env): void => {
+  for (const { setting } of RETENTION) {
+    if (setting === "SESSION_TTL_DAYS") sessionTtlDays(env);
+    else ttlDays(setting, env);
+  }
+  for (const name of [
+    "UPSTREAM_TIMEOUT_MS",
+    "TAG_SEARCH_TIMEOUT_MS",
+    "MONGODB_SERVER_SELECTION_TIMEOUT_MS",
+    "MONGODB_MAX_POOL_SIZE",
+  ]) {
+    const raw = env[name]?.trim();
+    if (!raw) continue;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value <= 0) {
+      throw new Error(`${name}=${raw} is not a whole number above 0 (unset it for the default)`);
+    }
+  }
+};
 
 /** For tests: forget that the indexes were made. */
 export const resetIndexesForTests = () => {

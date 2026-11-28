@@ -8,6 +8,16 @@ type Env = Record<string, string | undefined>;
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 50_000;
 export const DEFAULT_TAG_SEARCH_TIMEOUT_MS = 10_000;
 
+/**
+ * One time budget for a route that calls the chat API and then the tag search (27a): the chat call
+ * (up to UPSTREAM_TIMEOUT_MS) and every tag lookup after it share it, so together they end before
+ * the platform's 60 s limit (maxDuration) whatever each one's own limit is.
+ */
+export const ROUTE_BUDGET_MS = 55_000;
+
+/** The time left until `deadline` (a Date.now() value), at least 0. */
+export const msLeft = (deadline: number, now: number = Date.now()) => Math.max(0, deadline - now);
+
 const positiveInt = (raw: string | undefined, fallback: number) => {
   const value = Number(raw);
   return Number.isInteger(value) && value > 0 ? value : fallback;

@@ -18,8 +18,10 @@ import { logRequest, readAnswer, storesText } from "@/lib/requestLog.server";
 import { serviceAuthHeaders } from "@/lib/serviceToken.server";
 import {
   isTimeoutError,
+  msLeft,
+  ROUTE_BUDGET_MS,
   TagSearchUnavailableError,
-  upstreamSignal,
+  upstreamTimeoutMs,
 } from "@/lib/upstreamTimeout";
 import { ChatQuery } from "@/types/chatQuery";
 
@@ -95,6 +97,8 @@ const transformWithChatApi = async (req: NextRequest) => {
   const userId = anonymizeUser(session);
   const consent = requestConsent(await readConsent(userId), req.headers);
   const started = Date.now();
+  // One budget for the chat call and the tag lookups after it, below the platform's 60 s (27a).
+  const deadline = started + ROUTE_BUDGET_MS;
   // Every answer from here on is one record of the request log (FE33).
   const done = async (
     response: NextResponse,
@@ -162,7 +166,7 @@ const transformWithChatApi = async (req: NextRequest) => {
         ...(country ? { country } : {}),
       }),
       // the chat API ends a turn at 45 s; this ends the call at 50 s, before the platform's 60 s
-      signal: upstreamSignal(),
+      signal: AbortSignal.timeout(Math.min(upstreamTimeoutMs(), msLeft(deadline))),
     });
 
     if (!response.ok) {
@@ -194,7 +198,7 @@ const transformWithChatApi = async (req: NextRequest) => {
         data.refusal.category ?? "unknown"
       );
     }
-    const imr = await chatQueryToSpotQuery(data.query);
+    const imr = await chatQueryToSpotQuery(data.query, deadline);
 
     return done(NextResponse.json({ ...data, imr, inputSentence: sentence }), undefined, imr);
   } catch (error: unknown) {

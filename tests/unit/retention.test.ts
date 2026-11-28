@@ -30,15 +30,14 @@ describe("INF38: error records are kept for ERROR_RECORD_TTL_DAYS when it is set
   beforeEach(() => resetIndexesForTests());
   afterEach(() => vi.restoreAllMocks());
 
-  it("reads days above 0 and refuses 0, negatives and junk", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  it("reads days above 0 and refuses 0, negatives and junk (the start stops, 27a)", () => {
     expect(ttlDays("X", {})).toBeUndefined();
     expect(ttlDays("X", { X: " " })).toBeUndefined();
     expect(ttlDays("X", { X: "90" })).toBe(90);
     expect(ttlDays("X", { X: "0.5" })).toBe(0.5);
-    expect(ttlDays("X", { X: "0" })).toBeUndefined();
-    expect(ttlDays("X", { X: "-3" })).toBeUndefined();
-    expect(ttlDays("X", { X: "ninety" })).toBeUndefined();
+    expect(() => ttlDays("X", { X: "0" })).toThrow(/X=0/);
+    expect(() => ttlDays("X", { X: "-3" })).toThrow(/X=-3/);
+    expect(() => ttlDays("X", { X: "ninety" })).toThrow(/X=ninety/);
   });
 
   it("makes a TTL index on errors.date when set", async () => {
