@@ -1,4 +1,4 @@
-import type { MultiPolygon, Polygon } from "geojson";
+import type { Geometry, MultiPolygon, Polygon } from "geojson";
 
 export type LogicOperator = "and" | "or";
 
@@ -63,8 +63,32 @@ export type Bbox = {
   bbox: number[];
 };
 
+/** imr.v2 (CAP-c3): everything within `radius` of a point; `center` ([lon, lat]) once looked up. */
+export type Circle = {
+  type: "circle";
+  value: string;
+  radius: string;
+  center?: number[];
+};
+
+/** imr.v2: everything within `radius` of a line (a road, a river); `geometry` once looked up. */
+export type Along = {
+  type: "along";
+  value: string;
+  radius: string;
+  geometry?: Geometry;
+};
+
+/** imr.v2: several areas at once; an object in any of them is found. */
+export type Areas = {
+  type: "areas";
+  areas: (Area | Circle | Along)[];
+};
+
+export type SearchArea = Area | Bbox | Circle | Along | Areas;
+
 export interface SpotQuery {
-  area: Area | Bbox;
+  area: SearchArea;
   nodes: (Cluster | NWR)[];
   edges: Edge[];
 }

@@ -26,7 +26,6 @@ const SHOWN_AS: Record<string, MessageKey> = {
 /** Types whose message says it all; the service's wording is not added. */
 const COMPLETE: string[] = [
   "noResults",
-  "areaExceedsLimit",
   "noLocations",
   "timeout",
   "terraIncognita",
@@ -98,8 +97,11 @@ export const apiErrorFrom = (
   requestId?: string
 ): ApiError => {
   const errorType = errorTypeOf(status, body, fallback);
-  // The NLP and query APIs put the reason in "message", the chat API in "detail".
-  const reason = field(body, "message") ?? field(body, "detail");
+  // The NLP and query APIs put the reason in "message", the chat API in "detail". A
+  // message that is only the key ("areaExceedsLimit") leaves the reason to "detail": the
+  // query API's counts of a large area (CAP-c3).
+  const message = field(body, "message");
+  const reason = message && message !== errorType ? message : field(body, "detail");
   return new ApiError({
     errorType,
     detail: reason && reason !== errorType ? reason : undefined,

@@ -22,7 +22,11 @@ export type ChatRelation = {
 };
 
 export type ChatQuery = {
-  area: { type: "area"; value: string } | { type: "bbox"; value?: string };
+  area:
+    | { type: "area"; value: string }
+    | { type: "bbox"; value?: string }
+    | { type: "circle" | "along"; value: string; radius: string }
+    | { type: "areas"; values: string[] };
   entities: ChatEntity[];
   relations?: ChatRelation[];
 };

@@ -184,14 +184,30 @@ export const uniqueNodeNames = <T extends { name: string }>(nodes: T[]): T[] => 
   });
 };
 
+/**
+ * The chat's area as an imr.v2 area by name, before it is looked up: a
+ * place, a circle around a point, a band along a line, several places
+ * (CAP-c3), or the map view (its box comes later).
+ */
+export const chatAreaToSpotArea = (area: ChatQuery["area"]): SpotQuery["area"] => {
+  if (area.type === "area") return { type: "area", value: area.value };
+  if (area.type === "circle" || area.type === "along") {
+    return { type: area.type, value: area.value, radius: area.radius };
+  }
+  if (area.type === "areas") {
+    return {
+      type: "areas",
+      areas: area.values.map((value) => ({ type: "area" as const, value })),
+    };
+  }
+  return { type: "bbox", bbox: [] };
+};
+
 export const chatQueryToSpotQuery = async (
   query: ChatQuery,
   deadline?: number
 ): Promise<SpotQuery> => {
-  const area: SpotQuery["area"] =
-    query.area.type === "area"
-      ? { type: "area", value: query.area.value }
-      : { type: "bbox", bbox: [] };
+  const area = chatAreaToSpotArea(query.area);
 
   const nodes = await Promise.all(
     query.entities.map(async (entity) => {

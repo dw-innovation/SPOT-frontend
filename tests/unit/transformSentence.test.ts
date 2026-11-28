@@ -83,7 +83,7 @@ describe("INF17: the NLP's 422 imrInvalid is recorded as a model fault", () => {
     stubNlp(422, {
       status: "error",
       errorType: "imrInvalid",
-      message: "imrInvalid: the model's search does not fit urn:spot:imr:v1: minPoints",
+      message: "imrInvalid: the model's search does not fit urn:spot:imr:v2: minPoints",
     });
     const { POST } = await import("../../src/app/api/transformSentence/route");
     const response = await POST(post({ sentence: "three benches in Bonn" }));

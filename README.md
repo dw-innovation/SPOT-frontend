@@ -42,7 +42,7 @@ lives in a component is moved into `src/lib/` first, so it can be tested without
 ### The IMR schema
 
 The query API owns the schema of the queries the frontend sends it
-(`kid2-spot-osm-query-api/app/schemas/imr.v1.json`); [schemas/imr.v1.json](schemas/imr.v1.json)
+(`kid2-spot-osm-query-api/app/schemas/imr.v2.json`); [schemas/imr.v2.json](schemas/imr.v2.json)
 is a byte-identical copy. `pnpm check:imr-schema` fails when the copy differs from a query API
 checkout next to this one (or the file `IMR_SCHEMA_SOURCE` names; without either it skips that
 part, `--strict` makes that a failure), or when the operators and the node, edge and area types

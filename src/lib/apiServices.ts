@@ -126,7 +126,7 @@ export const validateSpotQuery = async (
 
 // Through the app's server (FE22: /api/areas caches, paces and identifies
 // the lookups; the browser called Nominatim itself).
-const searchNominatim = async (q: string): Promise<NominatimPlace[]> => {
+export const searchNominatim = async (q: string): Promise<NominatimPlace[]> => {
   const params = new URLSearchParams({ q });
 
   const response = await fetch(`/api/areas?${params}`);

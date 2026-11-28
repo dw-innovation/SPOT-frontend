@@ -38,7 +38,7 @@ jobs:
       # Add --strict back once it is there.
       - run: pnpm check:imr-schema
         env:
-          IMR_SCHEMA_SOURCE: ${{ github.workspace }}/query-api/app/schemas/imr.v1.json
+          IMR_SCHEMA_SOURCE: ${{ github.workspace }}/query-api/app/schemas/imr.v2.json
 
       - run: pnpm build
         env:

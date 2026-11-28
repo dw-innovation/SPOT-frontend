@@ -2,6 +2,7 @@
 // or box, so the query API can answer without echoing the outline
 // (RESPONSE_AREA=summary, QA21); its answer is only the fallback.
 
+import { flexibleAreaShape, isFlexibleArea } from "@/lib/areaResolve";
 import { SpotQuery } from "@/types/spotQuery";
 
 type Shape = Record<string, unknown>;
@@ -60,7 +61,15 @@ export const searchAreaShape = (
   if (sent?.type === "area" && sent.geometry) return outline(sent.geometry);
   if (sent?.type === "bbox" && isBox(sent.bbox)) return boxShape(sent.bbox);
 
-  const area = (answered ?? {}) as { type?: string; bbox?: unknown; geometry?: unknown };
+  const area = (answered ?? {}) as { type?: string; bbox?: unknown; geometry?: unknown; outline?: unknown };
+  // a circle, a band along a line, several areas (CAP-c3): the outline the query
+  // API searched (`full`), else drawn here from what was sent
+  if (isFlexibleArea(sent)) {
+    const searched = outline(area.outline);
+    if (searched) return searched;
+    const drawn = sent ? flexibleAreaShape(sent) : null;
+    if (drawn) return drawn as unknown as Shape;
+  }
   const drawn = area.type === "area" ? outline(area.geometry) : null;
   if (drawn) return drawn;
   return isBox(area.bbox) ? boxShape(area.bbox) : null;

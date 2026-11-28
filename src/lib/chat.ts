@@ -16,13 +16,21 @@ export const syncChatQuery = (
   const previous = new Map(chatQuery.entities.map((e) => [e.id, e]));
 
   // The area selector replaces the name with Nominatim's display name, so
-  // only a switch between area and map view counts as an edit.
+  // only a switch between kinds of area (a place, the map view, a circle ...)
+  // counts as an edit.
   const area: ChatQuery["area"] =
     spotQuery.area.type === chatQuery.area.type
       ? chatQuery.area
       : spotQuery.area.type === "area"
         ? { type: "area", value: spotQuery.area.value }
-        : { type: "bbox" };
+        : spotQuery.area.type === "circle" || spotQuery.area.type === "along"
+          ? { type: spotQuery.area.type, value: spotQuery.area.value, radius: spotQuery.area.radius }
+          : spotQuery.area.type === "areas"
+            ? {
+                type: "areas",
+                values: spotQuery.area.areas.map((part) => part.value),
+              }
+            : { type: "bbox" };
 
   const entities = spotQuery.nodes.map((node): ChatEntity => {
     const prev = previous.get(node.id);
@@ -72,11 +80,30 @@ export const firstAnswerStep = (data: {
   return Array.isArray(data.history) ? "chatOnly" : "nothingToSearch";
 };
 
-/** Whether the query's area has the outline or box a search needs. */
-export const hasSearchArea = (area: SpotQuery["area"] | undefined): boolean =>
-  area?.type === "area"
-    ? !!area.geometry
-    : area?.type === "bbox" && Array.isArray(area.bbox) && area.bbox.length === 4;
+/**
+ * Whether the query's area has what a search needs: the outline, the box,
+ * a circle's centre, a band's line, or all of that for several areas.
+ */
+export const hasSearchArea = (area: SpotQuery["area"] | undefined): boolean => {
+  switch (area?.type) {
+    case "area":
+      return !!area.geometry;
+    case "bbox":
+      return Array.isArray(area.bbox) && area.bbox.length === 4;
+    case "circle":
+      return Array.isArray(area.center) && area.center.length === 2;
+    case "along":
+      return !!area.geometry;
+    case "areas":
+      return area.areas.length > 1 && area.areas.every((part) => hasSearchArea(part));
+    default:
+      return false;
+  }
+};
+
+/** Whether the area has to be looked up (a name) before the search: anything but the map view. */
+export const needsAreaLookup = (area: SpotQuery["area"] | undefined): boolean =>
+  !!area && area.type !== "bbox";
 
 /**
  * Merges the SpotQuery of a chat turn into the current one. Entities the turn
