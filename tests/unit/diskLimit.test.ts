@@ -85,6 +85,28 @@ describe("decision I: the oldest go first, the newest stay", () => {
     expect(docs.map((d) => d.n)).toEqual([4]);
   });
 
+  it("a prune on stale counts (a second instance, or one that outlived the interval) never deletes the newest", async () => {
+    const docs = mongo.current.docs("requests");
+    fill(docs, 5);
+    const stale = await mongo.current.db.command({ collStats: "requests" }); // read before another prune ran
+    docs.splice(0, 3); // that prune deleted the three oldest meanwhile
+    const db = { ...mongo.current.db, command: async (cmd: Record<string, unknown>) => (cmd.collStats ? stale : mongo.current.db.command(cmd)) };
+    await pruneCollection(db as never, "requests", "date", 1);
+    expect(docs.map((d) => d.n)).toEqual([4]); // the newest stays (it went too before the M8 review)
+  });
+
+  it("one prune per store at a time in an instance", async () => {
+    const docs = mongo.current.docs("requests");
+    fill(docs, 50);
+    const env = { LOG_DISK_LIMIT: "1", LOG_PRUNE_INTERVAL_SECONDS: "0" };
+    const [a, b] = await Promise.all([
+      enforceDiskLimit(mongo.current.db as never, "requests", "date", env, 1),
+      enforceDiskLimit(mongo.current.db as never, "requests", "date", env, 2),
+    ]);
+    expect([a, b].sort()).toEqual([0, 49]);
+    expect(docs.map((d) => d.n)).toEqual([49]);
+  });
+
   it("records without the date are the oldest", async () => {
     const docs = mongo.current.docs("errors");
     for (let i = 0; i < 5; i++) docs.push({ old: i, pad: "x".repeat(200) });

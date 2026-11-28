@@ -108,8 +108,21 @@ export const pruneCollection = async (
       .sort({ [field]: 1 })
       .limit(want)
       .toArray();
-    if (!ids.length) break;
-    const result = await db.collection(collection).deleteMany({ _id: { $in: ids.map((d) => d._id) } });
+    // The newest record as it is now (read after the batch): never in the batch, even when a
+    // second prune (another instance, or one that outlived the interval) works on stale counts
+    // and its batch would reach the end of the store (M8 review, decision I).
+    const [newest] = await db
+      .collection(collection)
+      .find({}, { projection: { _id: 1 } })
+      .sort({ [field]: -1 })
+      .limit(1)
+      .toArray();
+    const sameId = (a: unknown, b: unknown) =>
+      a === b ||
+      (!!a && typeof (a as { equals?: unknown }).equals === "function" && (a as { equals: (x: unknown) => boolean }).equals(b));
+    const batch = ids.map((d) => d._id).filter((id) => !newest || !sameId(id, newest._id));
+    if (!batch.length) break;
+    const result = await db.collection(collection).deleteMany({ _id: { $in: batch } });
     deleted += result.deletedCount;
     if (!result.deletedCount) break;
   }
@@ -120,9 +133,13 @@ export const pruneCollection = async (
 };
 
 const lastRun = new Map<string, number>();
+const running = new Set<string>();
 
 /** For tests: forget when each store was last checked. */
-export const resetDiskLimitForTests = () => lastRun.clear();
+export const resetDiskLimitForTests = () => {
+  lastRun.clear();
+  running.clear();
+};
 
 const diskTotalOf = async (db: Db): Promise<number | undefined> => {
   const stats = (await db.command({ dbStats: 1 })) as { fsTotalSize?: number };
@@ -147,7 +164,9 @@ export const enforceDiskLimit = async (
 ): Promise<number> => {
   const last = lastRun.get(collection);
   if (last !== undefined && now - last < intervalMs(env)) return 0;
+  if (running.has(collection)) return 0; // one prune per store at a time in this instance
   lastRun.set(collection, now);
+  running.add(collection);
   try {
     const maxBytes = limitBytes(parseDiskLimit(env.LOG_DISK_LIMIT), await diskTotalOf(db));
     if (!maxBytes) return 0;
@@ -155,6 +174,8 @@ export const enforceDiskLimit = async (
   } catch (e) {
     console.error(`disk limit of ${collection} failed:`, e instanceof Error ? e.message : e);
     return 0;
+  } finally {
+    running.delete(collection);
   }
 };
 
