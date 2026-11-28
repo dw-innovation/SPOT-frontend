@@ -2,6 +2,7 @@ import pluralize from "pluralize";
 
 import { COLOUR_BUNDLES } from "@/lib/const/spotColours";
 import { serviceAuthHeaders } from "@/lib/serviceToken.server";
+import { tagSearchTimeoutMs,TagSearchUnavailableError } from "@/lib/upstreamTimeout";
 import { ChatEntity, ChatProperty, ChatQuery } from "@/types/chatQuery";
 import { Edge, Filter, FilterNode, SpotQuery } from "@/types/spotQuery";
 
@@ -22,13 +23,25 @@ const TAG_SEARCH_URL =
 
 const searchTag = async (word: string): Promise<TagSearchResult[]> => {
   const params = new URLSearchParams({ word, limit: "1", detail: "false" });
-  const response = await fetch(`${TAG_SEARCH_URL}?${params}`, {
-    headers: serviceAuthHeaders(),
-  });
-  if (!response.ok) {
-    throw new Error(`Tag search failed for '${word}' (${response.status})`);
+  // A tag search that is down, slow or answers something that is not JSON is the tag search's
+  // fault (a 503 tagSearchUnavailable), not an unknown error.
+  let response: Response;
+  try {
+    response = await fetch(`${TAG_SEARCH_URL}?${params}`, {
+      headers: serviceAuthHeaders(),
+      signal: AbortSignal.timeout(tagSearchTimeoutMs()),
+    });
+  } catch (e) {
+    throw new TagSearchUnavailableError(
+      `Tag search did not answer: ${e instanceof Error ? e.name : "error"}`
+    );
   }
-  return response.json();
+  if (!response.ok) {
+    throw new TagSearchUnavailableError(`Tag search failed (${response.status})`);
+  }
+  return response.json().catch(() => {
+    throw new TagSearchUnavailableError("Tag search answered something that is not JSON");
+  });
 };
 
 // British and other spellings of the colour words the bundles write in US

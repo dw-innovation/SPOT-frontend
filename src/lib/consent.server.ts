@@ -1,4 +1,5 @@
 import { connectToDatabase } from "@/lib/db";
+import { pruneAfterWrite } from "@/lib/diskLimit";
 
 import { CONSENT_HEADER, CONSENT_VERSION } from "./consent";
 
@@ -93,7 +94,8 @@ export const writeConsent = async (
   now: Date = new Date()
 ): Promise<StoredConsent> => {
   const entry = { agreed, version: CONSENT_VERSION, date: now };
-  await (await collection()).updateOne(
+  const db = await connectToDatabase();
+  await db.collection<StoredConsent>("consents").updateOne(
     { _id: userId },
     {
       $set: entry,
@@ -101,6 +103,7 @@ export const writeConsent = async (
     },
     { upsert: true }
   );
+  pruneAfterWrite(db, "consents");
   return { _id: userId, ...entry };
 };
 

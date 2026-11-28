@@ -1,4 +1,5 @@
 import { connectToDatabase } from "@/lib/db";
+import { type StoreStatus,storeStatuses } from "@/lib/diskLimit";
 import { serviceAuthHeaders } from "@/lib/serviceToken.server";
 
 export type CheckResult = {
@@ -16,6 +17,8 @@ export type HealthReport = {
   timestamp: string;
   durationMs: number;
   checks: Record<string, CheckResult>;
+  /** Disk use of the stores that keep records (read only; never changes the status). */
+  stores?: StoreStatus[];
 };
 
 const DEFAULT_TIMEOUT_MS = 5_000;
@@ -145,6 +148,10 @@ export const runHealthChecks = async (deep: boolean): Promise<HealthReport> => {
     : [["database", await checkDatabase()]];
 
   const checks = Object.fromEntries(entries);
+  // size, limit and share used of every record store (decision I), for the monitor
+  const stores = await connectToDatabase()
+    .then((db) => storeStatuses(db))
+    .catch(() => undefined);
 
   return {
     status: entries.every(([, c]) => c.ok) ? "ok" : "degraded",
@@ -153,5 +160,6 @@ export const runHealthChecks = async (deep: boolean): Promise<HealthReport> => {
     timestamp: new Date().toISOString(),
     durationMs: Date.now() - started,
     checks,
+    ...(stores ? { stores } : {}),
   };
 };

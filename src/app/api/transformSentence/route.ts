@@ -16,6 +16,11 @@ import { readJsonObject } from "@/lib/requestBody";
 import { REQUEST_ID_HEADER, requestIdFrom } from "@/lib/requestContext";
 import { logRequest, readAnswer, storesText } from "@/lib/requestLog.server";
 import { serviceAuthHeaders } from "@/lib/serviceToken.server";
+import {
+  isTimeoutError,
+  TagSearchUnavailableError,
+  upstreamSignal,
+} from "@/lib/upstreamTimeout";
 import { ChatQuery } from "@/types/chatQuery";
 
 export const maxDuration = 60;
@@ -156,6 +161,8 @@ const transformWithChatApi = async (req: NextRequest) => {
         // Only for the self-harm reply's helplines; the chat API does not log it.
         ...(country ? { country } : {}),
       }),
+      // the chat API ends a turn at 45 s; this ends the call at 50 s, before the platform's 60 s
+      signal: upstreamSignal(),
     });
 
     if (!response.ok) {
@@ -195,6 +202,20 @@ const transformWithChatApi = async (req: NextRequest) => {
       error instanceof Error ? error.message : "An unexpected error occurred";
     if (error instanceof ChatQueryConversionError) {
       return done(errorResponse(message, 400, requestId), "chatQueryConversion");
+    }
+    if (isTimeoutError(error)) {
+      await report("upstreamTimeout", "the chat API did not answer in time", 504);
+      return done(errorResponse("timeout", 504, requestId), "upstreamTimeout");
+    }
+    if (error instanceof TagSearchUnavailableError) {
+      await report("tagSearchUnavailable", message, 503);
+      return done(
+        NextResponse.json(
+          { status: "error", errorType: "tagSearchUnavailable", message: "tagSearchUnavailable", requestId },
+          { status: 503 }
+        ),
+        "tagSearchUnavailable"
+      );
     }
     await report("upstreamUnreachable", message, 500);
     return done(errorResponse(message, 500, requestId), "upstreamUnreachable");

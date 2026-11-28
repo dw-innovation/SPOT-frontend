@@ -1,5 +1,6 @@
 import crypto from "crypto";
 
+import { pruneAfterWrite } from "./diskLimit";
 import mongoClientPromise from "./mongoClient";
 
 type Env = Record<string, string | undefined>;
@@ -60,6 +61,7 @@ export const overSignInLimit = async (
       },
       { upsert: true, returnDocument: "after" }
     );
+    pruneAfterWrite(db, "signin_attempts", env);
     return (updated?.count ?? 0) > limit;
   } catch (e) {
     console.error("overSignInLimit failed:", e instanceof Error ? e.message : e);

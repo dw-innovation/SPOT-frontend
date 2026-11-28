@@ -6,6 +6,7 @@ import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
 import { readConsent, requestConsent } from "@/lib/consent.server";
 import { connectToDatabase } from "@/lib/db";
+import { pruneAfterWrite } from "@/lib/diskLimit";
 import { readJsonObject } from "@/lib/requestBody";
 
 const feedbackWithoutText = (payload: Record<string, unknown>) => {
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
 
     // Insert the new session data into the database
     await collection.insertOne(data);
+    pruneAfterWrite(db, "feedback");
 
     // Return a success response along with the generated ID
     return NextResponse.json(

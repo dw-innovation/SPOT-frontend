@@ -23,7 +23,7 @@ describe("FE21: one MongoDB client per server instance", () => {
     await connectToDatabase();
     await connectToDatabase();
     expect(connect).toHaveBeenCalledTimes(1);
-    expect(connect.mock.calls[0][1]).toEqual({ maxPoolSize: 10 });
+    expect(connect.mock.calls[0][1]).toEqual({ maxPoolSize: 10, serverSelectionTimeoutMS: 5000 });
     expect(await connectToDatabase()).toEqual({ name: "spot" });
   });
 

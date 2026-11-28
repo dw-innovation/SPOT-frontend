@@ -5,6 +5,7 @@ import shortUUID from "short-uuid";
 import { anonymizeUser } from "@/lib/anonymizeUser";
 import { authOptions } from "@/lib/auth";
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
+import { pruneAfterWrite } from "@/lib/diskLimit";
 import { readJsonObject } from "@/lib/requestBody";
 
 const MAX_SESSION_BYTES = 1024 * 1024;
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
 
     // Insert the new session data into the database
     await collection.insertOne(data);
+    pruneAfterWrite(db, "sessions");
 
     // Return a success response along with the generated ID
     return NextResponse.json(

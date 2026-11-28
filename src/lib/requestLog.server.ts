@@ -1,5 +1,6 @@
 import { selfHarmTextAllowed } from "@/lib/consent.server";
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
+import { pruneAfterWrite } from "@/lib/diskLimit";
 import { compactSpotQuery } from "@/lib/errorRecord";
 
 type Env = Record<string, string | undefined>;
@@ -63,8 +64,12 @@ export type RequestLogEntry = {
   selfHarm?: boolean;
 };
 
-/** How long an answer waits for its record to be written (ms). */
-export const LOG_WAIT_MS = 1_000;
+/**
+ * How long an answer waits for its record to be written (ms). The write goes on in
+ * the background after that: a normal write takes a few ms and is done when the
+ * answer goes out, a database that is down costs a quarter of a second (it was 1 s).
+ */
+export const LOG_WAIT_MS = 250;
 
 /** Writes the record into `requests`. Never throws, and never holds up the answer for long. */
 export const logRequest = async (
@@ -101,6 +106,8 @@ export const logRequest = async (
       const db = await connectToDatabase();
       await ensureIndexes(db);
       await db.collection("requests").insertOne(doc);
+      // the disk limit (decision I): checked after a write, never waited for
+      pruneAfterWrite(db, "requests", env);
     } catch (e) {
       console.error("logRequest failed:", e);
     }

@@ -4,6 +4,9 @@
 
 type Doc = Record<string, unknown>;
 
+/** The size of the disk the fake database runs on (for a share of the disk). */
+export const DISK_BYTES = 10_000_000;
+
 const matches = (doc: Doc, filter: Doc) =>
   Object.entries(filter).every(([key, want]) => {
     const have = doc[key];
@@ -62,13 +65,52 @@ export const fakeMongo = () => {
       }
       return doc;
     },
+    // the disk limit's calls (find the oldest, delete a batch)
+    find: (_filter: Doc = {}, _options: unknown = {}) => {
+      let list = [...docs(name)];
+      const cursor = {
+        sort: (by: Record<string, number>) => {
+          const [field] = Object.keys(by);
+          // a document without the field sorts first, as in MongoDB
+          list = list.sort((a, b) => {
+            const x = a[field] === undefined ? -Infinity : +(a[field] as Date | number);
+            const y = b[field] === undefined ? -Infinity : +(b[field] as Date | number);
+            return (x - y) * by[field];
+          });
+          return cursor;
+        },
+        limit: (n: number) => {
+          list = list.slice(0, n);
+          return cursor;
+        },
+        toArray: async () => list.map((d) => ({ _id: d._id ?? d })), // a document without an _id stands for itself
+      };
+      return cursor;
+    },
+    deleteMany: async (filter: { _id: { $in: unknown[] } }) => {
+      const ids = new Set(filter._id.$in);
+      const list = docs(name);
+      const before = list.length;
+      const kept = list.filter((d) => !ids.has(d._id ?? d));
+      list.splice(0, list.length, ...kept); // in place: tests hold the array
+      return { deletedCount: before - list.length };
+    },
     createIndexes: async () => [],
     createIndex: async () => "ok",
   });
+  // collStats / dbStats as MongoDB answers them: the data size (a document's JSON length here)
+  const command = async (cmd: Record<string, unknown>) => {
+    if (typeof cmd.collStats === "string") {
+      const list = docs(cmd.collStats);
+      return { size: list.reduce((n, d) => n + JSON.stringify(d).length, 0), count: list.length };
+    }
+    if (cmd.dbStats) return { fsTotalSize: DISK_BYTES };
+    return { ok: 1 };
+  };
   return {
     store,
     docs,
-    db: { collection, command: async () => ({ ok: 1 }) },
-    client: { db: () => ({ collection, command: async () => ({ ok: 1 }) }) },
+    db: { collection, command },
+    client: { db: () => ({ collection, command }) },
   };
 };

@@ -14,10 +14,19 @@ export const maxPoolSize = (env: Record<string, string | undefined> = process.en
   return Number.isInteger(value) && value > 0 ? value : 10;
 };
 
+/**
+ * How long the driver looks for a server before a call fails (MONGODB_SERVER_SELECTION_TIMEOUT_MS,
+ * default 5 s; the driver's own is 30 s, which held every request of a down database for 30 s).
+ */
+export const serverSelectionTimeoutMs = (env: Record<string, string | undefined> = process.env) => {
+  const value = Number(env.MONGODB_SERVER_SELECTION_TIMEOUT_MS);
+  return Number.isInteger(value) && value > 0 ? value : 5_000;
+};
+
 const mongoClientPromise = (): Promise<MongoClient> => {
   globalForMongo._authMongoClient ??= MongoClient.connect(
     process.env.MONGODB_URI || "",
-    { maxPoolSize: maxPoolSize() }
+    { maxPoolSize: maxPoolSize(), serverSelectionTimeoutMS: serverSelectionTimeoutMs() }
   ).catch((error) => {
     // A failed connect is not cached: the next request tries again.
     globalForMongo._authMongoClient = undefined;
