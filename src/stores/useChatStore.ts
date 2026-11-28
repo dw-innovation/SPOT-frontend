@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { ChatSearchResult } from "@/lib/chatResult";
 import { ChatMessage, ChatQuery, ChatRefusal } from "@/types/chatQuery";
 
 type ChatStoreInterface = {
@@ -21,6 +22,12 @@ type ChatStoreInterface = {
    */
   notice: string | null;
   setNotice: (notice: string | null) => void;
+  /**
+   * What the last search of this chat found (CAP-c15), with the query it ran for
+   * (JSON): sent with the next message only while the query is still that one.
+   */
+  searchResult: { result: ChatSearchResult; forQuery: string } | null;
+  setSearchResult: (result: ChatSearchResult, forQuery: string) => void;
   reset: () => void;
 };
 
@@ -32,7 +39,9 @@ const useChatStore = create<ChatStoreInterface>((set) => ({
     set({ history, chatQuery, refusal, notice: null }),
   notice: null,
   setNotice: (notice) => set({ notice }),
-  reset: () => set({ history: [], chatQuery: null, refusal: null, notice: null }),
+  searchResult: null,
+  setSearchResult: (result, forQuery) => set({ searchResult: { result, forQuery } }),
+  reset: () => set({ history: [], chatQuery: null, refusal: null, notice: null, searchResult: null }),
 }));
 
 export default useChatStore;

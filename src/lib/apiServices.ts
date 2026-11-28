@@ -1,4 +1,5 @@
 import { readApiError, UNKNOWN_ERROR } from "@/lib/apiErrors";
+import { ChatSearchResult } from "@/lib/chatResult";
 import { CONSENT_HEADER } from "@/lib/consent";
 import { areaCandidates } from "@/lib/geocoding";
 import { browserCountry } from "@/lib/helpCard";
@@ -87,16 +88,25 @@ export const fetchChatTurn = async ({
   message,
   query,
   history,
+  searchResult,
 }: {
   message: string;
   query: ChatQuery | null;
   history: ChatMessage[];
+  /** What the last search found (CAP-c15); the chat answers questions about it. */
+  searchResult?: ChatSearchResult;
 }): Promise<ChatTurnResponse> => {
   const requestId = newRequestId();
   const response = await fetch("/api/transformSentence", {
     method: "POST",
     headers: jsonHeaders(requestId),
-    body: JSON.stringify({ sentence: message, query, history, country: browserCountry() }),
+    body: JSON.stringify({
+      sentence: message,
+      query,
+      history,
+      country: browserCountry(),
+      ...(searchResult ? { searchResult } : {}),
+    }),
   });
 
   if (!response.ok) {

@@ -7,6 +7,7 @@ import useSpotQueryStore from "@/stores/useSpotQueryStore";
 
 import { errorReport } from "../apiErrors";
 import { fetchOSMData } from "../apiServices";
+import { searchErrorOf, searchResultOf } from "../chatResult";
 import { setResults } from "../utils";
 
 type Props = {
@@ -31,6 +32,7 @@ const useQueryOSMData = ({
   const setError = useGlobalStore((state) => state.setError);
   const toggleDialog = useGlobalStore((state) => state.toggleDialog);
   const setNotice = useChatStore((state) => state.setNotice);
+  const setSearchResult = useChatStore((state) => state.setSearchResult);
 
   const queryKey: QueryKey = ["osmData", JSON.stringify(spotQuery)];
 
@@ -62,6 +64,7 @@ const useQueryOSMData = ({
     if (!hasMounted.current) return;
     if (isSuccess && data) {
       setResults(data, spotQuery.area);
+      setSearchResult(searchResultOf(data), JSON.stringify(spotQuery));
       if (data.results.features.length === 0) {
         // Still reported through setError so it is tracked, but shown inline:
         // an empty result set is a normal answer, not a reason to interrupt.
@@ -87,6 +90,7 @@ const useQueryOSMData = ({
     if (!hasMounted.current) return;
     if (isError && error) {
       setNotice(null);
+      setSearchResult(searchErrorOf(error), JSON.stringify(spotQuery));
       const { type, details } = errorReport(error);
       setError(type, details);
       toggleDialog("stepperError", true);

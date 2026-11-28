@@ -172,7 +172,16 @@ const ChatPanel = () => {
     // Never the message itself: Matomo gets no free text (FE3, SG-P2).
     trackAction("chat", "message");
     const { spotQuery } = useSpotQueryStore.getState();
-    mutate({ message, query: syncChatQuery(chatQuery, spotQuery), history });
+    // What the last search found goes along while the search is still the one it ran for.
+    const { searchResult } = useChatStore.getState();
+    mutate({
+      message,
+      query: syncChatQuery(chatQuery, spotQuery),
+      history,
+      ...(searchResult && searchResult.forQuery === JSON.stringify(spotQuery)
+        ? { searchResult: searchResult.result }
+        : {}),
+    });
     setInputValue("");
   };
 

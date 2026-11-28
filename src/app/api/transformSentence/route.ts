@@ -7,6 +7,7 @@ import {
   ChatQueryConversionError,
   chatQueryToSpotQuery,
 } from "@/lib/chatQuery.server";
+import { cleanSearchResult } from "@/lib/chatResult";
 import { consentHeaders } from "@/lib/consent";
 import { readConsent, requestConsent } from "@/lib/consent.server";
 import { createUpstreamRoute } from "@/lib/createUpstreamRoute";
@@ -94,6 +95,8 @@ const transformWithChatApi = async (req: NextRequest) => {
   }
   if (tooLong(sentence)) return errorResponse("promptTooLong", 400, requestId);
   const country = cleanCountry(body.data.country);
+  // What the last search found, for the chat's answers about it: passed on, never logged (CAP-c15).
+  const searchResult = cleanSearchResult(body.data.searchResult);
   const userId = anonymizeUser(session);
   const consent = requestConsent(await readConsent(userId), req.headers);
   const started = Date.now();
@@ -164,6 +167,7 @@ const transformWithChatApi = async (req: NextRequest) => {
         history,
         // Only for the self-harm reply's helplines; the chat API does not log it.
         ...(country ? { country } : {}),
+        ...(searchResult ? { search_result: searchResult } : {}),
       }),
       // the chat API ends a turn at 45 s; this ends the call at 50 s, before the platform's 60 s
       signal: AbortSignal.timeout(Math.min(upstreamTimeoutMs(), msLeft(deadline))),
