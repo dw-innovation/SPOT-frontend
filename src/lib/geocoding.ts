@@ -127,3 +127,27 @@ export const areaCandidates = async (
   });
   return inCountry(query, candidates);
 };
+
+const REGION_KEYS = ["state", "region", "province", "state_district", "county"];
+
+/**
+ * A short label for a candidate in the list (SG-G5): its name, what it is
+ * (city, county, ...), its region and its country, e.g. "Paris (city),
+ * Ile-de-France, France" next to "Paris (county), Ile-de-France, France" and
+ * "Paris (city), Texas, United States". Nominatim's display name lists every
+ * part of the address, so places of one name differed only at the end of a
+ * long line. Without address details, the display name.
+ */
+export const candidateLabel = (place: NominatimPlace): string => {
+  const parts = displayParts(place);
+  const address = place.address;
+  if (!address) return place.display_name ?? "";
+  const name = place.name || parts[0] || "";
+  const kind = (place.addresstype || place.type || "").replace(/_/g, " ");
+  const region = REGION_KEYS.map((key) => address[key]).find(
+    (value) => value && fold(value) !== fold(name)
+  );
+  const country = address.country && fold(address.country) !== fold(name) ? address.country : undefined;
+  const head = kind && kind !== "yes" ? `${name} (${kind})` : name;
+  return [head, region, country].filter(Boolean).join(", ");
+};

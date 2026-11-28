@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Select from "@/components/Select";
 import { fetchAreas } from "@/lib/apiServices";
+import { candidateLabel } from "@/lib/geocoding";
 import { calculateSurface, trackAction } from "@/lib/utils";
 import useGlobalStore from "@/stores/useGlobalStore";
 import useMapStore from "@/stores/useMapStore";
@@ -115,7 +116,8 @@ const NamedArea = () => {
 
   const options =
     suggestedAreas?.map((area) => ({
-      label: area.display_name,
+      // name, kind, region and country: places of one name told apart (SG-G5)
+      label: candidateLabel(area),
       value: areaKey(area),
     })) || [];
 
