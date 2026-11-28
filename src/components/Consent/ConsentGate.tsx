@@ -5,13 +5,6 @@ import { Button } from "@/components/ui/button";
 import { CONSENT_TEXT } from "@/lib/consent";
 import useConsentStore from "@/stores/useConsentStore";
 
-/** The AI notice (safeguards P1), always shown next to the input. Draft wording. */
-export const AiNotice = ({ className }: { className?: string }) => (
-  <p className={className ?? "text-xs text-gray-500"} lang="en">
-    {CONSENT_TEXT.aiNotice}
-  </p>
-);
-
 /** Reads the user's answer once they are signed in, and stores one given before. */
 export const useConsentAnswer = () => {
   const { status } = useSession();
@@ -27,7 +20,7 @@ export const useConsentAnswer = () => {
 };
 
 /**
- * Before the first message: the AI notice and the question whether what the
+ * Before the first message: the question whether what the
  * user types may be stored (the logging decision of 27 Nov 2026). Agree and
  * decline are equally easy; no message is sent before an answer.
  */
@@ -41,7 +34,6 @@ const ConsentGate = () => {
       aria-labelledby="consent-question"
       className="flex flex-col gap-2 p-3 text-sm border rounded-md border-gray-300 bg-gray-50"
     >
-      <AiNotice className="text-sm text-gray-700" />
       <h4 id="consent-question" className="font-semibold">
         {CONSENT_TEXT.question}
       </h4>

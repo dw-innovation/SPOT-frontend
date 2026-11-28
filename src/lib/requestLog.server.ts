@@ -1,4 +1,3 @@
-import { selfHarmTextAllowed } from "@/lib/consent.server";
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
 import { pruneAfterWrite } from "@/lib/diskLimit";
 import { compactSpotQuery } from "@/lib/errorRecord";
@@ -20,8 +19,9 @@ type Env = Record<string, string | undefined>;
 // - "full": the text for everyone, agreed or not: for the local stack only.
 // - "off": nothing is written.
 // Every record says whether the user agreed (`consent`, `consentVersion`).
-// A message declined as self-harm is stored without text unless
-// LOG_SELF_HARM_TEXT=on (safeguards P2; health data, a decision for the team).
+// The text of a message declined as self-harm is never stored, whatever the mode and the agreement
+// (decision Q of 29 Nov 2026; the setting LOG_SELF_HARM_TEXT is gone). Such a message leaves a
+// minimal record instead (`selfHarmRecord`).
 export type RequestLogMode = "off" | "meta" | "consent" | "full";
 
 export const requestLogMode = (env: Env = process.env): RequestLogMode => {
@@ -36,7 +36,7 @@ export const storesText = (
 ): boolean => {
   const mode = requestLogMode(env);
   if (mode === "off" || mode === "meta") return false;
-  if (selfHarm && !selfHarmTextAllowed(env)) return false;
+  if (selfHarm) return false;
   return mode === "full" || consent === true;
 };
 
@@ -62,6 +62,31 @@ export type RequestLogEntry = {
   refusal?: string;
   /** The message was declined as self-harm (the chat's refusal). */
   selfHarm?: boolean;
+  /** What the chat API says about a self-harm refusal, for the minimal record (never the text). */
+  selfHarmInfo?: { rule?: unknown; matched?: unknown; language?: unknown };
+};
+
+/**
+ * The minimal record of a message declined as self-harm (decision Q of 29 Nov 2026): that it was
+ * flagged (the record's `refusal`), which rule fired, the trigger words it matched, its language
+ * and its length. The text itself is never stored. The trigger words are pieces of what the user
+ * typed, so they are kept only with the agreement; the rest holds no text.
+ */
+export const selfHarmRecord = (
+  entry: Pick<RequestLogEntry, "prompt" | "consent" | "selfHarmInfo">
+): Record<string, unknown> => {
+  const info = entry.selfHarmInfo ?? {};
+  const word = (value: unknown, max: number) =>
+    typeof value === "string" ? value.slice(0, max) : undefined;
+  const matched = Array.isArray(info.matched)
+    ? info.matched.filter((w): w is string => typeof w === "string").slice(0, 8).map((w) => w.slice(0, 40))
+    : [];
+  return {
+    rule: word(info.rule, 20),
+    language: word(info.language, 8),
+    length: entry.prompt.length,
+    ...(entry.consent === true ? { matched } : {}),
+  };
 };
 
 /**
@@ -94,6 +119,7 @@ export const logRequest = async (
     consentVersion: entry.consentVersion,
     refusal: entry.refusal,
   };
+  if (entry.selfHarm) doc.selfHarmRecord = selfHarmRecord(entry);
   if (storesText(entry, env)) {
     doc.prompt =
       entry.prompt.length > MAX_PROMPT_CHARS

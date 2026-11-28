@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SearchIcon } from "lucide-react";
 import React, { KeyboardEvent, useEffect, useState } from "react";
 
-import ConsentGate, { AiNotice, useConsentAnswer } from "@/components/Consent";
+import ConsentGate, { useConsentAnswer } from "@/components/Consent";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { searchDisabled, transformQueryKey } from "@/lib/promptInput";
@@ -94,7 +94,6 @@ const PromptInput = () => {
         <SearchStatusBar />
       </div>
       <form className="flex flex-col gap-2 pt-3 border-t shrink-0">
-        {!unanswered && <AiNotice />}
         <Textarea
           placeholder="Describe your search…"
           onChange={({ target: { value } }) => setInputValue(value)}

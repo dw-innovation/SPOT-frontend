@@ -2,12 +2,12 @@ import { useMutation } from "@tanstack/react-query";
 import { SendHorizontalIcon } from "lucide-react";
 import React, { KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { AiNotice } from "@/components/Consent";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errorLine } from "@/lib/apiErrors";
-import { fetchChatTurn, validateSpotQuery } from "@/lib/apiServices";
+import { fetchChatTurn, sendFlagReport, validateSpotQuery } from "@/lib/apiServices";
 import { mergeChatTurn, needsAreaLookup, syncChatQuery } from "@/lib/chat";
+import { FLAG_TEXT } from "@/lib/consent";
 import { helpCardFor } from "@/lib/helpCard";
 import { searchBox } from "@/lib/mapBounds";
 import { trackAction } from "@/lib/utils";
@@ -42,7 +42,52 @@ const Bubble = ({ message }: { message: ChatMessage }) =>
 // the helpline directory and tap-to-call numbers, not styled as an error, on
 // every reply of the closed chat; for a harmful purpose a notice that the
 // chat is closed. The fixed texts are English (decision 6).
-const HelpCardView = ({ refusal, onReset }: { refusal: ChatRefusal | null; onReset: () => void }) => {
+// "Flagged by mistake?" (decision Q): the message was not stored; the user may send this one message
+// to the team. Nothing is sent before the second click ("Send this message").
+const FlagByMistake = ({ refusal, message }: { refusal: ChatRefusal; message: string }) => {
+  const [step, setStep] = useState<"closed" | "asking" | "sending" | "sent" | "failed">("closed");
+  if (!message) return null;
+  if (step === "sent") return <p className="mt-2 text-xs" role="status">{FLAG_TEXT.sent}</p>;
+  if (step === "closed") {
+    return (
+      <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={() => setStep("asking")}>
+        {FLAG_TEXT.ask}
+      </Button>
+    );
+  }
+  const send = () => {
+    setStep("sending");
+    sendFlagReport({ message, refusal }).then(
+      () => setStep("sent"),
+      () => setStep("failed")
+    );
+  };
+  return (
+    <div className="mt-2 text-xs">
+      <p>{FLAG_TEXT.explain}</p>
+      {step === "failed" && <p role="alert" className="text-red-600">{FLAG_TEXT.failed}</p>}
+      <div className="flex gap-2 mt-1">
+        <Button type="button" variant="outline" size="sm" disabled={step === "sending"} onClick={send}>
+          {FLAG_TEXT.send}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" disabled={step === "sending"} onClick={() => setStep("closed")}>
+          {FLAG_TEXT.cancel}
+        </Button>
+      </div>
+      <p className="italic text-gray-500">{FLAG_TEXT.draft}</p>
+    </div>
+  );
+};
+
+const HelpCardView = ({
+  refusal,
+  onReset,
+  lastMessage,
+}: {
+  refusal: ChatRefusal | null;
+  onReset: () => void;
+  lastMessage: string;
+}) => {
   const card = helpCardFor(refusal);
   if (card.kind === "none") return null;
   if (card.kind === "support") {
@@ -80,6 +125,7 @@ const HelpCardView = ({ refusal, onReset }: { refusal: ChatRefusal | null; onRes
         <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={onReset}>
           Start a new chat
         </Button>
+        {refusal && <FlagByMistake key={lastMessage} refusal={refusal} message={lastMessage} />}
       </section>
     );
   }
@@ -114,6 +160,9 @@ const ChatPanel = () => {
   const goToStep = useGlobalStore((state) => state.goToStep);
   const setSearchActive = useGlobalStore((state) => state.setSearchActive);
 
+  // The message the card is about: the user's last one (kept in the history, never stored by SPOT).
+  const lastUserMessage = [...history].reverse().find((m) => m.role === "user")?.content ?? "";
+
   const [inputValue, setInputValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -123,7 +172,7 @@ const ChatPanel = () => {
     onSuccess: async (data, sent) => {
       setError(null);
       if (data.refusal || !data.changed || !sent.query) {
-        setChat(data.history, data.query, data.refusal);
+        setChat(data.history, data.query, data.refusal, data.model);
         return;
       }
 
@@ -149,7 +198,7 @@ const ChatPanel = () => {
         return;
       }
 
-      setChat(data.history, data.query);
+      setChat(data.history, data.query, null, data.model);
       setSpotQuery(spotQuery);
       // A new area has to be picked again; otherwise just rerun the query.
       goToStep(
@@ -228,7 +277,7 @@ const ChatPanel = () => {
         {isPending && variables && (
           <Bubble message={{ role: "user", content: variables.message }} />
         )}
-        {!isPending && <HelpCardView refusal={refusal} onReset={startOver} />}
+        {!isPending && <HelpCardView refusal={refusal} onReset={startOver} lastMessage={lastUserMessage} />}
         </div>
       </div>
       {error && (
@@ -240,7 +289,6 @@ const ChatPanel = () => {
         <SearchFlow />
         <SearchStatusBar />
       </div>
-      <AiNotice className="text-xs text-gray-500 shrink-0" />
       <form className="flex items-end gap-2 pt-3 border-t shrink-0">
         <Textarea
           placeholder={locked ? "This chat is closed" : "Refine your search, e.g. “make it 200 m”"}

@@ -2,6 +2,7 @@
 
 import React from "react";
 
+import AiNote from "@/components/AiNote";
 import Header from "@/components/Header";
 import DynamicMap from "@/components/map";
 import DynamicResultsViewer from "@/components/ResultsViewer";
@@ -13,8 +14,11 @@ const Interface = () => {
 
   return (
     <div className="relative flex flex-col h-full">
-      <div className="pb-3">
+      <div className="pb-1">
         <Header />
+      </div>
+      <div className="pb-2">
+        <AiNote />
       </div>
 
       {view === "map" && <DynamicMap />}

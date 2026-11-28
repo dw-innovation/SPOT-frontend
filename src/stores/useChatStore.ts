@@ -10,10 +10,13 @@ type ChatStoreInterface = {
   chatQuery: ChatQuery | null;
   /** The last turn's refusal: the help card or the closed-chat notice. */
   refusal: ChatRefusal | null;
+  /** The language model that answered the last turn (the chat API's `model`), for the note above the chat. */
+  model: string | null;
   setChat: (
     history: ChatMessage[],
     chatQuery: ChatQuery,
-    refusal?: ChatRefusal | null
+    refusal?: ChatRefusal | null,
+    model?: string | null
   ) => void;
   /**
    * Something the search needs to tell the user, shown inline in the panel
@@ -35,8 +38,10 @@ const useChatStore = create<ChatStoreInterface>((set) => ({
   history: [],
   chatQuery: null,
   refusal: null,
-  setChat: (history, chatQuery, refusal = null) =>
-    set({ history, chatQuery, refusal, notice: null }),
+  model: null,
+  // the model stays known across turns and new searches: it is a fact about the service
+  setChat: (history, chatQuery, refusal = null, model = null) =>
+    set((state) => ({ history, chatQuery, refusal, notice: null, model: model ?? state.model })),
   notice: null,
   setNotice: (notice) => set({ notice }),
   searchResult: null,

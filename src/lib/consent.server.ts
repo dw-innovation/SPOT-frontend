@@ -106,11 +106,3 @@ export const writeConsent = async (
   pruneAfterWrite(db, "consents");
   return { _id: userId, ...entry };
 };
-
-/**
- * Whether the text of a message declined as self-harm may be stored when the
- * user agreed (health data, GDPR Art. 9: a decision for the team). Off unless
- * LOG_SELF_HARM_TEXT is "on".
- */
-export const selfHarmTextAllowed = (env: Env = process.env) =>
-  ["1", "on", "true", "yes"].includes(env.LOG_SELF_HARM_TEXT?.trim().toLowerCase() ?? "");

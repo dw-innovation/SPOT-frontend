@@ -75,7 +75,7 @@ const NaturalLanguageTransformationStep = () => {
       // query replaces the last search, so the next message does not refine that one.
       if (step === "chatOnly") {
         setSpotQuery(spotQuery);
-        setChat(data.history, data.query, data.refusal);
+        setChat(data.history, data.query, data.refusal, data.model);
         setSearchActive(false);
         return;
       }
@@ -87,7 +87,7 @@ const NaturalLanguageTransformationStep = () => {
           showWarnings(data.warnings);
           // Only the chat API returns a history; it starts a new chat.
           if (data.history) {
-            setChat(data.history, data.query);
+            setChat(data.history, data.query, null, data.model);
           } else {
             resetChat();
           }

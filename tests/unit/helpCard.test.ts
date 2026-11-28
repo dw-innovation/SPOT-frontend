@@ -97,11 +97,12 @@ describe("SG-M7 and SG-P7: replies are plain text in a live region", () => {
   });
 });
 
-describe("SG-P1: the AI notice is shown before the first message and in the chat", () => {
-  it("is part of the consent question, the first input and the chat panel", () => {
-    expect(source("components/Consent/ConsentGate.tsx")).toMatch(/<AiNotice className=/);
-    expect(source("components/QueryPanel/PromptInput.tsx")).toMatch(/<AiNotice \/>/);
-    expect(source("components/QueryPanel/ChatPanel.tsx")).toMatch(/<AiNotice /);
-    expect(source("lib/consent.ts")).toMatch(/PLACEHOLDER WORDING/);
+describe("SG-P1 (35a): the AI note is permanent, in one place, before the first message too", () => {
+  it("is part of the interface (every screen, signed in or not), not repeated beside each input", () => {
+    expect(source("components/Interface/Interface.tsx")).toMatch(/<AiNote \/>/);
+    expect(source("components/Consent/ConsentGate.tsx")).not.toMatch(/AiNotice/);
+    expect(source("components/QueryPanel/PromptInput.tsx")).not.toMatch(/AiNotice/);
+    expect(source("components/QueryPanel/ChatPanel.tsx")).not.toMatch(/AiNotice/);
+    expect(source("lib/consent.ts")).toMatch(/DRAFT wording/);
   });
 });

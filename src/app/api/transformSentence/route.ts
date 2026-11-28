@@ -107,10 +107,11 @@ const transformWithChatApi = async (req: NextRequest) => {
     response: NextResponse,
     errorType?: string,
     query?: unknown,
-    refusal?: string
+    refusal?: string,
+    selfHarmInfo?: { rule?: unknown; matched?: unknown; language?: unknown }
   ): Promise<NextResponse> => {
     // The platform log gets the sentence only from users who agreed (decision I), and
-    // never for a message declined as self-harm unless LOG_SELF_HARM_TEXT says so (SG-P2):
+    // never for a message declined as self-harm (decision Q):
     // written once the answer is known.
     if (storesText({ consent: consent.agreed, selfHarm: refusal === "self_harm" })) {
       console.log({ sentence, username: userId });
@@ -129,6 +130,7 @@ const transformWithChatApi = async (req: NextRequest) => {
       consentVersion: consent.version,
       refusal,
       selfHarm: refusal === "self_harm",
+      selfHarmInfo,
     });
     return response;
   };
@@ -189,8 +191,11 @@ const transformWithChatApi = async (req: NextRequest) => {
       );
     }
 
-    const data: { reply: string; query: ChatQuery; refusal?: { category?: string } | null } =
-      await response.json();
+    const data: {
+      reply: string;
+      query: ChatQuery;
+      refusal?: { category?: string; rule?: unknown; matched?: unknown; language?: unknown } | null;
+    } = await response.json();
     // A declined message never becomes a search (RM pkg5): no tag lookups,
     // no conversion, an empty search the client stops at.
     if (data.refusal) {
@@ -199,7 +204,8 @@ const transformWithChatApi = async (req: NextRequest) => {
         NextResponse.json({ ...data, imr, inputSentence: sentence }),
         undefined,
         undefined,
-        data.refusal.category ?? "unknown"
+        data.refusal.category ?? "unknown",
+        data.refusal
       );
     }
     const imr = await chatQueryToSpotQuery(data.query, deadline);

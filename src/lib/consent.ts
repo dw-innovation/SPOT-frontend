@@ -10,7 +10,8 @@
 // review, not final. Bump CONSENT_VERSION whenever the wording changes; every
 // record stores the version the user answered.
 
-export const CONSENT_VERSION = "draft-2026-11-27";
+// draft-2026-11-29: the purpose of the stored text is worded as the user decided (35a, decision Q).
+export const CONSENT_VERSION = "draft-2026-11-29";
 
 export const CONSENT_HEADER = "X-Spot-Log-Consent";
 /** The version of the wording the user agreed to, sent with "yes" (the NLP stores it). */
@@ -40,12 +41,9 @@ export const consentFromHeader = (value: string | null | undefined): boolean =>
   value?.trim().toLowerCase() === "yes";
 
 export const CONSENT_TEXT = {
-  // The AI notice (safeguards P1; the EU AI Act's transparency duty).
-  aiNotice:
-    "SPOT's search assistant is an AI system. It turns what you type into a map search and can make mistakes: check the search it shows before you rely on the results.",
   question: "May SPOT store what you type?",
   explanation:
-    "If you agree, SPOT stores your messages and the searches made from them with your pseudonymous user id, to find and fix mistakes and to improve the search. If you do not agree, SPOT still works the same, and only records that a request was made (time, duration, errors), without its text. You can change your answer at any time in the menu.",
+    "If you agree, SPOT stores your messages and the searches made from them with your pseudonymous user id, to analyse mistakes and missing functionality, improve SPOT over time, and build test cases that keep it safe. It is not used to train the language model, and never was. Messages that suggest a risk to your health are never stored as text, even if you agree: SPOT keeps only a short note that one was flagged and why. If you do not agree, SPOT still works the same, and only records that a request was made (time, duration, errors), without its text. You can change your answer at any time in the menu.",
   agree: "Yes, store what I type",
   decline: "No, do not store it",
   placeholderNote: "Draft wording, pending legal review.",
@@ -54,4 +52,29 @@ export const CONSENT_TEXT = {
     "Comments are stored only if you allow storing what you type (in the menu). Your thumbs vote is kept without your search.",
   storedOn: "Storing what you type: on",
   storedOff: "Storing what you type: off",
+} as const;
+
+// The note above the chat (safeguards P1; the EU AI Act's transparency duty, Art. 50), short and
+// permanent: shown on every screen, also before sign-in. DRAFT wording for the team's and the
+// DPO's review. The links open the draft pages of the info dialog (lib/const/strings/info.ts).
+export const AI_NOTE_TEXT = {
+  lead: "AI assistant: it can make mistakes. Check the search before you rely on it.",
+  links: [
+    { label: "How it works", page: "howitworks" },
+    { label: "Usage rules", page: "usage" },
+    { label: "Privacy", page: "legal" },
+  ],
+} as const;
+
+// The help card's "flagged by mistake?" button (decision Q): a message declined as self-harm is
+// never stored as text; the user may send that one message to the team, by pressing the button.
+export const FLAG_TEXT = {
+  ask: "Flagged by mistake?",
+  explain:
+    "SPOT does not store messages like this one. If you think it was flagged by mistake, you can send this one message to the SPOT team so they can fix the rule. Nothing is sent unless you press the button.",
+  send: "Send this message",
+  cancel: "Cancel",
+  sent: "Thank you, the message was sent to the SPOT team.",
+  failed: "The message could not be sent. Nothing was stored.",
+  draft: "Draft wording, pending review.",
 } as const;

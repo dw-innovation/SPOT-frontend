@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react";
 import React, { useEffect, useState } from "react";
 
 import SpotLogo from "@/assets/icons/SpotLogo";
-import ConsentGate, { AiNotice, useConsentAnswer } from "@/components/Consent";
+import ConsentGate, { useConsentAnswer } from "@/components/Consent";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { trackAction } from "@/lib/utils";
@@ -179,7 +179,6 @@ const NaturalLanguageInputStep = ({ minimal }: Props) => {
               maxLength={2000}
               aria-label="Describe your search"
             />
-            {sessionData && !unanswered && <AiNotice />}
             {sessionData ? (
               <Button
                 onClick={handleSearchTrigger}

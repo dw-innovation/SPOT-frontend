@@ -37,8 +37,8 @@ describe("FE3: Matomo is off by default and never gets what users type", () => {
   });
 
   it("every event value is a fixed name, never a prompt, a name or a place", () => {
-    // the values that are allowed besides string literals: fixed menu and layer names
-    const allowed = new Set(["format", "content", "value", "`entity: ${id}`"]);
+    // the values that are allowed besides string literals: fixed menu, layer and info page names
+    const allowed = new Set(["format", "content", "value", "page", "`entity: ${id}`"]);
     const found: string[] = [];
     for (const file of files(SRC)) {
       for (const match of readFileSync(file, "utf8").matchAll(/trackAction\(([^)]*)\)/g)) {

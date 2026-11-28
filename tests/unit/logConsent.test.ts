@@ -101,7 +101,7 @@ describe("decision I: what users type is stored only with their agreement", () =
     // SG-P2: a message declined as self-harm, never without the setting.
     expect(storesText({ consent: true, selfHarm: true }, {})).toBe(false);
     expect(storesText({ consent: false, selfHarm: true }, { REQUEST_LOG: "full" })).toBe(false);
-    expect(storesText({ consent: true, selfHarm: true }, { LOG_SELF_HARM_TEXT: "on" })).toBe(true);
+    expect(storesText({ consent: true, selfHarm: true }, { LOG_SELF_HARM_TEXT: "on" })).toBe(false); // the setting is gone (Q)
   });
 
   it("keeps the answer per user, with its time and version, and refuses without a session", async () => {
@@ -206,10 +206,11 @@ describe("decision I: what users type is stored only with their agreement", () =
     // the chat's rate limit counts per user
     expect(calls[0].headers["x-spot-user"]).toBe(lastRecord().userId);
 
+    // decision Q: not even a setting brings the text back
     vi.stubEnv("LOG_SELF_HARM_TEXT", "on");
     await send({ sentence: "a message in distress" });
-    expect(lastRecord().prompt).toBe("a message in distress");
-    expect(logged()).toHaveLength(1);
+    expect(lastRecord().prompt).toBeUndefined();
+    expect(logged()).toHaveLength(0);
   });
 
   it("an error record keeps the prompt and the search only with the agreement", async () => {

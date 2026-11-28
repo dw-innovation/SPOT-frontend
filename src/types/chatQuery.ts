@@ -53,11 +53,17 @@ export type ChatRefusal = {
   locked: boolean;
   url?: string | null;
   helplines?: Helpline[];
+  /** self_harm only: the minimal record of a flagged message (never its text). */
+  rule?: string | null;
+  matched?: string[];
+  language?: string | null;
 };
 
 /** What /api/transformSentence returns when it uses the chat API. */
 export type ChatTurnResponse = {
   reply: string;
+  /** The language model that answered (shown in the note above the chat). */
+  model?: string;
   query: ChatQuery;
   changed: boolean;
   history: ChatMessage[];
