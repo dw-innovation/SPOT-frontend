@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 
 import { AI_NOTE_TEXT } from "@/lib/consent";
 import { trackAction } from "@/lib/utils";
@@ -41,8 +41,22 @@ export const AiNoteView = ({
 
 const AiNote = () => {
   const model = useChatStore((state) => state.model);
+  const setModel = useChatStore((state) => state.setModel);
   const setDialogData = useGlobalStore((state) => state.setDialogData);
   const toggleDialog = useGlobalStore((state) => state.toggleDialog);
+
+  // Before the first answer the page asks for the model's name once, so the note names it from the start.
+  useEffect(() => {
+    if (model) return;
+    let live = true;
+    fetch("/api/chatModel")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => live && typeof body?.model === "string" && setModel(body.model))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [model, setModel]);
 
   const open = (page: string) => {
     trackAction("click", "ai-note", "page");

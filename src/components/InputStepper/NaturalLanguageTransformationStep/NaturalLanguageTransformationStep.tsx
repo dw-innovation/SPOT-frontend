@@ -8,6 +8,8 @@ import {
   validateSpotQuery,
 } from "@/lib/apiServices";
 import { firstAnswerStep } from "@/lib/chat";
+import { panToPlace } from "@/lib/focus";
+import { candidateOptions } from "@/lib/interface36";
 import { searchBox } from "@/lib/mapBounds";
 import { transformQueryKey } from "@/lib/promptInput";
 import useChatStore from "@/stores/useChatStore";
@@ -76,6 +78,9 @@ const NaturalLanguageTransformationStep = () => {
       if (step === "chatOnly") {
         setSpotQuery(spotQuery);
         setChat(data.history, data.query, data.refusal, data.model);
+        // CAP-c17: "show me Paris" moves the map; SG-G1: close tag candidates become buttons.
+        if (data.focus && !data.refusal) void panToPlace(data.focus);
+        useChatStore.getState().setCandidates(data.refusal ? [] : candidateOptions(data.tag_candidates));
         setSearchActive(false);
         return;
       }
@@ -88,6 +93,7 @@ const NaturalLanguageTransformationStep = () => {
           // Only the chat API returns a history; it starts a new chat.
           if (data.history) {
             setChat(data.history, data.query, null, data.model);
+            useChatStore.getState().setCandidates(candidateOptions(data.tag_candidates));
           } else {
             resetChat();
           }

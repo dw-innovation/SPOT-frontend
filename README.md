@@ -91,7 +91,7 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `SESSION_TTL_DAYS` | Days a share link (a saved session in `sessions`) works: 30 by default (FE2), `keep` keeps them without expiry. A session stores its owner's pseudonymous id; an error no longer makes one. A session body is at most 1 MB. |
 | `REQUEST_LOG` | One record per sentence turned into a search, both paths, in `requests`: `consent` (default: the prompt and the search for users who agreed that what they type is stored, no text for the others), `meta` (never any text: time, path, status, error type, duration, request id, user id, prompt length), `full` (text for everyone, agreed or not: **the local stack only**), `off`. Every record carries `consent` and `consentVersion`; error records (`errors`) keep the prompt and the search by the same rule. |
 | `REQUEST_LOG_TTL_DAYS` | Optional extra: days a request record is kept; unset = no expiry. A zero, negative or junk value of this, `ERROR_RECORD_TTL_DAYS`, `SESSION_TTL_DAYS`, `UPSTREAM_TIMEOUT_MS`, `TAG_SEARCH_TIMEOUT_MS`, `MONGODB_SERVER_SELECTION_TIMEOUT_MS` or `MONGODB_MAX_POOL_SIZE` stops the start with a message naming it. Unsetting one of the three day settings (or `SESSION_TTL_DAYS=keep`) drops the expiry index (`date_ttl`) an earlier start made, with a log line, so records are no longer deleted by age. |
-| `LOG_DISK_LIMIT` | The disk limit of every store that keeps records (`requests`, `errors`, `sessions`, `feedback`, `flag_reports`, `consents`, `signin_attempts`), each by itself: a share of the disk the database runs on (`5%`, the default) or a size (`5GB`, `500MB`). Records have no expiry; when a store reaches its limit the oldest are deleted first (by `date`, in batches) and the newest stay, so a new record is always stored and a write never waits for the cap. Measured as MongoDB's data size (`collStats.size`). Zero, negative or junk stops the start. `LOG_PRUNE_INTERVAL_SECONDS` (default 30) is how often a store is checked after writes. `/api/health` lists every store's size, limit and share used. The same name is used by the NLP API. |
+| `LOG_DISK_LIMIT` | The disk limit of every store that keeps records (`requests`, `errors`, `sessions`, `feedback`, `flag_reports`, `signals`, `consents`, `signin_attempts`), each by itself: a share of the disk the database runs on (`5%`, the default) or a size (`5GB`, `500MB`). Records have no expiry; when a store reaches its limit the oldest are deleted first (by `date`, in batches) and the newest stay, so a new record is always stored and a write never waits for the cap. Measured as MongoDB's data size (`collStats.size`). Zero, negative or junk stops the start. `LOG_PRUNE_INTERVAL_SECONDS` (default 30) is how often a store is checked after writes. `/api/health` lists every store's size, limit and share used. The same name is used by the NLP API. |
 | `UPSTREAM_TIMEOUT_MS` / `TAG_SEARCH_TIMEOUT_MS` | A call to the NLP, chat or query API ends after `50000` ms (a 504 `timeout`), a tag search lookup after `10000` ms (a 503 `tagSearchUnavailable`); both inside one 55 s budget the chat route shares between the chat call and its tag lookups (a lookup gets at most what is left of it), before the routes' 60 s limit. `MONGODB_SERVER_SELECTION_TIMEOUT_MS` (default 5000) is how long a request looks for the database before its call fails (the driver's own 30 s held every request of a down database). |
 | `MAPTILER_KEY` | MapTiler key used by the `/api/geocode` route. |
 
@@ -122,6 +122,7 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `NEXT_PUBLIC_ENVIRONMENT` | Environment shown in the UI; gates production-only menu items. |
 | `NEXT_PUBLIC_VERSION` | Version string displayed in the header. |
 | `NEXT_PUBLIC_MAINTENANCE` | Set to show the maintenance dialog instead of the app. |
+| `NEXT_PUBLIC_REPORT_URL` | Optional: a link "Report a problem" in the feedback panel (the team's report form); no link when unset. |
 | `NEXT_PUBLIC_PMTILES_URL` | URL of the Protomaps `.pmtiles` basemap archive (requires CORS + range requests). |
 | `NEXT_PUBLIC_PROTOMAPS_FLAVOR` | Basemap flavor: `light`, `dark`, `white`, `grayscale`, `black`. |
 | `NEXT_PUBLIC_PROTOMAPS_LANG` | Basemap label language (e.g. `en`, `de`). |
@@ -165,6 +166,19 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
   holds `selfHarmRecord` instead (the rule that flagged it, its language, its length, and the trigger words only
   with the agreement). The help card's "Flagged by mistake?" button (two clicks) sends that one message to
   `/api/reportFlag`, which stores it in `flag_reports` (a store with the disk limit).
+- **The rest of the interface (session 36).** "Show my position" (a button under the zoom buttons: the browser asks for
+  the position only after the click, the map moves to about 1 km around it, nothing is sent; "near me" in a search still
+  means the visible map). "Show me Paris" (the chat's `focus`) only moves the map to the place, with the address box's
+  geocoder. The download dialog has a third file, "GeoJSON with raw OSM tags" (`@id`, `@set` and every tag as a property
+  of its own, for GIS tools). The legend has "Density of results" (off by default: a soft disc for each result). When the
+  chat's tag candidates are close it shows them as buttons under its reply (a click sends "By X I mean Y"). The start
+  panel says in one line what SPOT cannot do. After a thumbs-down the feedback panel offers reasons from a fixed list
+  (place, objects, distance, other; kept with or without the agreement, never text). The chat panel's "Undo" puts the
+  last change of the chat back; an undo and a hand edit of the search (the entity editor, the relation values, the JSON
+  editor) are counted as signals: `/api/signal` stores only the name and the time in `signals` (a store with the disk
+  limit), at most one per name every 5 seconds. The map draws the part of an area that was searched ("the north of
+  Hamburg"), cut like the query API cuts it. `/api/chatModel` gives the model's name (read from the chat API's `/health`)
+  so the note names it before the first answer.
 - **The AI note** (`components/AiNote`): one short, permanent line in the interface, on every screen and before
   sign-in, with the links "How it works", "Usage rules" and "Privacy" (draft pages of the info dialog: `howitworks`,
   `usage`, `legal` in `lib/const/strings/info.ts`) and the model's name once the chat has answered (the chat API's

@@ -1,7 +1,9 @@
 import { create } from "zustand";
 
 import { ChatSearchResult } from "@/lib/chatResult";
+import { CandidateOptions } from "@/lib/interface36";
 import { ChatMessage, ChatQuery, ChatRefusal } from "@/types/chatQuery";
+import { SpotQuery } from "@/types/spotQuery";
 
 type ChatStoreInterface = {
   /** Turns so far, oldest first; empty while no chat is running. */
@@ -12,6 +14,14 @@ type ChatStoreInterface = {
   refusal: ChatRefusal | null;
   /** The language model that answered the last turn (the chat API's `model`), for the note above the chat. */
   model: string | null;
+  /** The model's name from the chat API's health, before the first answer names it. */
+  setModel: (model: string | null) => void;
+  /** Close tag candidates of the last answer: the buttons under the reply (SG-G1). */
+  candidates: CandidateOptions[];
+  setCandidates: (candidates: CandidateOptions[]) => void;
+  /** The state before the last chat change, for "Undo" (SG-G7). */
+  previous: { history: ChatMessage[]; chatQuery: ChatQuery; spotQuery: SpotQuery } | null;
+  setPrevious: (previous: ChatStoreInterface["previous"]) => void;
   setChat: (
     history: ChatMessage[],
     chatQuery: ChatQuery,
@@ -39,6 +49,11 @@ const useChatStore = create<ChatStoreInterface>((set) => ({
   chatQuery: null,
   refusal: null,
   model: null,
+  setModel: (model) => set((state) => ({ model: model ?? state.model })),
+  candidates: [],
+  setCandidates: (candidates) => set({ candidates }),
+  previous: null,
+  setPrevious: (previous) => set({ previous }),
   // the model stays known across turns and new searches: it is a fact about the service
   setChat: (history, chatQuery, refusal = null, model = null) =>
     set((state) => ({ history, chatQuery, refusal, notice: null, model: model ?? state.model })),
@@ -46,7 +61,8 @@ const useChatStore = create<ChatStoreInterface>((set) => ({
   setNotice: (notice) => set({ notice }),
   searchResult: null,
   setSearchResult: (result, forQuery) => set({ searchResult: { result, forQuery } }),
-  reset: () => set({ history: [], chatQuery: null, refusal: null, notice: null, searchResult: null }),
+  reset: () =>
+    set({ history: [], chatQuery: null, refusal: null, notice: null, searchResult: null, candidates: [], previous: null }),
 }));
 
 export default useChatStore;

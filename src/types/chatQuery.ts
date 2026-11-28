@@ -1,3 +1,4 @@
+import type { TagCandidates } from "@/lib/interface36";
 import { Compass, EdgeOptions, Size, SpotQuery, Top } from "@/types/spotQuery";
 
 // The query format of the SPOT Chat API: entities and properties by name,
@@ -69,4 +70,8 @@ export type ChatTurnResponse = {
   history: ChatMessage[];
   imr: SpotQuery;
   refusal?: ChatRefusal | null;
+  /** CAP-c17: a place the message only asked to look at; the map moves there. */
+  focus?: string | null;
+  /** CAP-c1: names that are not exact descriptors, with the tag search's readings (option buttons, SG-G1). */
+  tag_candidates?: TagCandidates[];
 };

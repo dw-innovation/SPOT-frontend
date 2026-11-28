@@ -72,6 +72,8 @@ export const STORES = [
   { collection: "feedback", field: "date" },
   // Messages a user chose to send as "flagged by mistake" (decision Q), one explicit action each.
   { collection: "flag_reports", field: "date" },
+  // An undo or a hand edit of a search: a name and a time, no text (decision P, SG-G7).
+  { collection: "signals", field: "date" },
   // One document per user, the latest answer: the oldest answers go first; a user whose
   // answer went is asked again and, until then, counts as "no" (nothing stored with text).
   { collection: "consents", field: "date" },
