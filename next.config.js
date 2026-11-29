@@ -19,6 +19,9 @@ const SECURITY_HEADERS = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
+  // NEXT_OUTPUT=standalone builds a self-contained server (.next/standalone) for a container image;
+  // unset (the default) builds as before.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
