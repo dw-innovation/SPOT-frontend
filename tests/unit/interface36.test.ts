@@ -231,6 +231,16 @@ describe("SG-G7: reasons of a thumbs-down, undo and hand edits", () => {
     expect(mongo.current.docs("signals")).toHaveLength(1);
   });
 
+  it("stores at most one signal per user and name in a window, also when the route is called directly", async () => {
+    expect((await signal(post("http://spot.example/api/signal", { name: "undo" }))).status).toBe(200);
+    expect((await signal(post("http://spot.example/api/signal", { name: "undo" }))).status).toBe(429);
+    expect((await signal(post("http://spot.example/api/signal", { name: "handEdit" }))).status).toBe(200);
+    expect(mongo.current.docs("signals")).toHaveLength(2);
+    mongo.current.docs("signals")[0].date = new Date(Date.now() - 6_000);
+    expect((await signal(post("http://spot.example/api/signal", { name: "undo" }))).status).toBe(200);
+    expect(mongo.current.docs("signals")).toHaveLength(3);
+  });
+
   it("sends a signal at most once per window and never any text", () => {
     const fetchMock = vi.fn(async () => Response.json({}));
     vi.stubGlobal("fetch", fetchMock);
