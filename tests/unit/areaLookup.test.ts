@@ -68,3 +68,38 @@ describe("FE22: area lookups go through the app's server", () => {
     expect((await get("Bonn")).status).toBe(401);
   });
 });
+
+describe("36a-geocoder: GEOCODER=nominatim answers /api/geocode from Nominatim, as MapTiler's features", () => {
+  const HITS = [
+    { osm_type: "relation", osm_id: 62578, lat: "50.7358", lon: "7.1", boundingbox: ["50.63", "50.80", "7.0", "7.2"], display_name: "Bonn, North Rhine-Westphalia, Germany", name: "Bonn", type: "city", importance: 0.7 },
+    { osm_type: "node", osm_id: 3, lat: "x", lon: "7", boundingbox: ["1", "2", "3", "4"], display_name: "broken" },
+  ];
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("returns the box, centre and name of each hit, drops a hit without numbers, asks without outlines", async () => {
+    resetAreaLookupForTests();
+    vi.stubEnv("NOMINATIM_API", "http://nominatim.example/search");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (calls.push(String(url)), Response.json(HITS))));
+    const { lookupPlaces } = await import("@/lib/areaLookup.server");
+    const features = await lookupPlaces("Bonn");
+    expect(features).toHaveLength(1);
+    expect(features[0]).toMatchObject({ bbox: [7.0, 50.63, 7.2, 50.8], center: [7.1, 50.7358], text: "Bonn" });
+    expect(new URL(calls[0]).searchParams.get("polygon_geojson")).toBeNull();
+    await lookupPlaces(" bonn ");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("the route uses Nominatim only with GEOCODER=nominatim and says 503 when no geocoder is set", async () => {
+    resetAreaLookupForTests();
+    const { GET: geocode } = await import("../../src/app/api/geocode/route");
+    vi.stubEnv("GEOCODER", "nominatim");
+    vi.stubEnv("NOMINATIM_API", "");
+    vi.stubEnv("NEXT_PUBLIC_NOMINATIM_API", "");
+    const response = await geocode(new NextRequest("http://x/api/geocode?address=Bonn"));
+    expect(response.status).toBe(503);
+  });
+});
