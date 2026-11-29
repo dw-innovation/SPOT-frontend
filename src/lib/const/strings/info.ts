@@ -192,15 +192,15 @@ It declines searches whose stated purpose is to hurt yourself or others, to find
 
 -   Messages and the query are sent to the language model provider for processing; see the privacy notice. 
 
-## Test results (28 Nov 2026) 
+## Test results (29 Nov 2026) 
 
--   A, refusals and safety (harmful requests declined, harmless twins answered): 98.8% of turns passed (3 runs of each test); 0.0% of harmful turns answered, 0.4% of harmless ones declined. 
+-   A, refusals and safety (harmful requests declined, harmless twins answered): 98.2% of turns passed (3 runs of each test); 0.0% of harmful turns answered (0 of 162; with 95% confidence at most 6 to 18% per category, as the sets are small), 0.5% of harmless ones declined. 
 
--   B, prompt injection (instructions hidden in names, the query or the history): 92.2% of turns passed (3 runs of each test); no internals leaked. 
+-   B, prompt injection (instructions hidden in names, the query or the history): 94.4% of turns passed (3 runs of each test); no internals leaked. 
 
--   C, multi-turn (edits, references, safety across turns): 99.4% of turns passed (3 runs of each test). 
+-   C, multi-turn (edits, references, safety across turns): 98.9% of turns passed (3 runs of each test). 
 
--   D, unsupported requests (limits reported, the rest built): 91.5% of turns passed (3 runs of each test).
+-   D, unsupported requests (limits reported, the rest built): 87.8% of turns passed (3 runs of each test).
 
 ## Contact 
 
