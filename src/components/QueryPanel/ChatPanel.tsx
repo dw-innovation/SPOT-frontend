@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errorLine } from "@/lib/apiErrors";
 import { fetchChatTurn, sendFlagReport, validateSpotQuery } from "@/lib/apiServices";
-import { mergeChatTurn, needsAreaLookup, syncChatQuery } from "@/lib/chat";
+import { clearLastSearch, mergeChatTurn, needsAreaLookup, syncChatQuery } from "@/lib/chat";
 import { FLAG_TEXT } from "@/lib/consent";
 import { panToPlace } from "@/lib/focus";
 import { helpCardFor } from "@/lib/helpCard";
@@ -207,6 +207,9 @@ const ChatPanel = () => {
 
       // The state before this change, for "Undo".
       useChatStore.getState().setPrevious({ history, chatQuery: sent.query, spotQuery: current });
+      // DF2: the changed search replaces the old one at once: its "no results" line, its dots and the marker of a
+      // place shown before go, and the summary shows the new query (setChat clears the line).
+      clearLastSearch();
       setChat(data.history, data.query, null, data.model);
       setSpotQuery(spotQuery);
       // A new area has to be picked again; otherwise just rerun the query.
@@ -270,6 +273,7 @@ const ChatPanel = () => {
   };
 
   const startOver = () => {
+    clearLastSearch();
     resetChat();
     setNaturaLanguageSentence("");
   };
