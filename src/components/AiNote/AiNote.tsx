@@ -6,10 +6,10 @@ import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
 
 /**
- * The note above the chat (safeguards P1, EU AI Act Art. 50): short and permanent, on every
- * screen, also before sign-in and while a question is open. It names the language model once the
- * chat has answered (the chat API's `model` field) and links the three draft pages. DRAFT
- * wording for the team's and the DPO's review (lib/consent.ts).
+ * The note under the chat's input (safeguards P1, EU AI Act Art. 50): one small line, permanent, under every input
+ * box, also before sign-in and while a question is open. It names the language model once known (the chat API's
+ * `model` field) and links the chat assistant's page. DRAFT wording for the team's and the DPO's review
+ * (lib/consent.ts).
  */
 export const AiNoteView = ({
   model,
@@ -18,24 +18,19 @@ export const AiNoteView = ({
   model: string | null;
   onOpen: (page: string) => void;
 }) => (
-  <p data-testid="ai-note" lang="en" className="px-2 pb-1 text-xs text-gray-500 shrink-0">
+  <p data-testid="ai-note" lang="en" className="text-[11px] leading-snug text-gray-500">
     {AI_NOTE_TEXT.lead}
     {model && <span data-testid="ai-note-model"> Model: {model}.</span>}{" "}
-    {AI_NOTE_TEXT.links.map((link, i) => (
-      <React.Fragment key={link.page}>
-        {i > 0 && " · "}
-        <a
-          href="#"
-          className="underline hover:no-underline"
-          onClick={(e) => {
-            e.preventDefault();
-            onOpen(link.page);
-          }}
-        >
-          {link.label}
-        </a>
-      </React.Fragment>
-    ))}
+    <a
+      href="#"
+      className="underline hover:no-underline"
+      onClick={(e) => {
+        e.preventDefault();
+        onOpen(AI_NOTE_TEXT.link.page);
+      }}
+    >
+      {AI_NOTE_TEXT.link.label}
+    </a>
   </p>
 );
 

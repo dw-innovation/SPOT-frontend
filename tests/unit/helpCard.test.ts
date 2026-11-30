@@ -97,9 +97,16 @@ describe("SG-M7 and SG-P7: replies are plain text in a live region", () => {
   });
 });
 
-describe("SG-P1 (35a): the AI note is permanent, in one place, before the first message too", () => {
-  it("is part of the interface (every screen, signed in or not), not repeated beside each input", () => {
-    expect(source("components/Interface/Interface.tsx")).toMatch(/<AiNote \/>/);
+describe("SG-P1 (35a, DF6): the AI note is permanent, under every input box, before the first message too", () => {
+  it("is one small line under each input box (signed in or not), no longer a box at the top of the page", () => {
+    expect(source("components/Interface/Interface.tsx")).not.toMatch(/AiNote/);
+    for (const file of [
+      "components/QueryPanel/PromptInput.tsx",
+      "components/QueryPanel/ChatPanel.tsx",
+      "components/InputStepper/NaturalLanguageInputStep/NaturalLanguageInputStep.tsx",
+    ]) {
+      expect(source(file)).toMatch(/<\/form>\s*<AiNote \/>|<AiNote \/>\s*<\/form>/);
+    }
     expect(source("components/Consent/ConsentGate.tsx")).not.toMatch(/AiNotice/);
     expect(source("components/QueryPanel/PromptInput.tsx")).not.toMatch(/AiNotice/);
     expect(source("components/QueryPanel/ChatPanel.tsx")).not.toMatch(/AiNotice/);

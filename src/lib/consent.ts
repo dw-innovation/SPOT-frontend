@@ -54,16 +54,14 @@ export const CONSENT_TEXT = {
   storedOff: "Storing what you type: off",
 } as const;
 
-// The note above the chat (safeguards P1; the EU AI Act's transparency duty, Art. 50), short and
-// permanent: shown on every screen, also before sign-in. DRAFT wording for the team's and the
-// DPO's review. The links open the draft pages of the info dialog (lib/const/strings/info.ts).
+// The note under the chat's input (safeguards P1; the EU AI Act's transparency duty, Art. 50), short and
+// permanent: one small line under every input box of the search and the chat, also before sign-in. DRAFT wording
+// for the team's and the DPO's review. The link opens the chat assistant's draft page (lib/const/strings/info.ts);
+// the footer links it as well, with the usage rules and the privacy page (DF6: the note's own "How it works" link
+// and its box at the top of the page were too much).
 export const AI_NOTE_TEXT = {
   lead: "AI assistant: it can make mistakes. Check the search before you rely on it.",
-  links: [
-    { label: "How it works", page: "howitworks" },
-    { label: "Usage rules", page: "usage" },
-    { label: "Privacy", page: "legal" },
-  ],
+  link: { label: "About the chat assistant", page: "howitworks" },
 } as const;
 
 // The help card's "flagged by mistake?" button (decision Q): a message declined as self-harm is

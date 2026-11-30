@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SendHorizontalIcon } from "lucide-react";
 import React, { KeyboardEvent, useEffect, useRef, useState } from "react";
 
+import AiNote from "@/components/AiNote";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errorLine } from "@/lib/apiErrors";
@@ -348,7 +349,8 @@ const ChatPanel = () => {
         <SearchFlow />
         <SearchStatusBar />
       </div>
-      <form className="flex items-end gap-2 pt-3 border-t shrink-0">
+      <div className="flex flex-col gap-1 pt-3 border-t shrink-0">
+      <form className="flex items-end gap-2">
         <Textarea
           placeholder={locked ? "This chat is closed" : "Refine your search, e.g. “make it 200 m”"}
           onChange={({ target: { value } }) => setInputValue(value)}
@@ -369,6 +371,8 @@ const ChatPanel = () => {
           <SendHorizontalIcon className="w-5 h-5" />
         </Button>
       </form>
+      <AiNote />
+      </div>
     </div>
   );
 };

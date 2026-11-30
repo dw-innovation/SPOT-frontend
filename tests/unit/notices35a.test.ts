@@ -36,11 +36,13 @@ const post = (url: string, body: unknown) =>
   });
 
 describe("35a: the note above the chat", () => {
-  it("is short, links the three pages, and names the model once the chat has answered", () => {
+  it("is short, links the chat assistant's page, and names the model once the chat has answered", () => {
     expect(typeof AiNote).toBe("function");
     const before = renderToStaticMarkup(React.createElement(AiNoteView, { model: null, onOpen: () => undefined }));
     expect(before).toContain("it can make mistakes");
-    for (const label of ["How it works", "Usage rules", "Privacy"]) expect(before).toContain(`>${label}</a>`);
+    // DF6: one link; "How it works", the usage rules and the privacy page are in the footer
+    expect(before).toContain(">About the chat assistant</a>");
+    for (const label of ["How it works", "Usage rules", "Privacy"]) expect(before).not.toContain(`>${label}</a>`);
     expect(before).not.toContain("Model:");
     expect(AI_NOTE_TEXT.lead.length).toBeLessThan(90);
 
@@ -55,8 +57,9 @@ describe("35a: the note above the chat", () => {
     expect(useChatStore.getState().model).toBe("gpt-oss-120b");
   });
 
-  it("is on every screen: in the interface, before sign-in, and not duplicated by the old notices", () => {
-    expect(source("components/Interface/Interface.tsx")).toMatch(/<AiNote \/>/);
+  it("is on every screen: under each input box, before sign-in, and not duplicated by the old notices", () => {
+    expect(source("components/QueryPanel/ChatPanel.tsx")).toMatch(/<AiNote \/>/);
+    expect(source("components/InputStepper/NaturalLanguageInputStep/NaturalLanguageInputStep.tsx")).toMatch(/<AiNote \/>/);
     for (const file of [
       "components/QueryPanel/PromptInput.tsx",
       "components/QueryPanel/ChatPanel.tsx",
@@ -68,14 +71,13 @@ describe("35a: the note above the chat", () => {
     expect(source("lib/consent.ts")).not.toMatch(/aiNotice/);
   });
 
-  it("the three links open pages that exist, and the footer lists them", () => {
-    for (const link of AI_NOTE_TEXT.links) {
-      expect(STRINGS).toHaveProperty(link.page);
-      expect(STRINGS).toHaveProperty(`${link.page}Title`);
-    }
+  it("the link opens a page that exists, and the footer lists it with the usage rules and the privacy page", () => {
+    expect(STRINGS).toHaveProperty(AI_NOTE_TEXT.link.page);
+    expect(STRINGS).toHaveProperty(`${AI_NOTE_TEXT.link.page}Title`);
     const footer = source("components/Footer/Footer.tsx");
     expect(footer).toContain('"howitworks"');
     expect(footer).toContain('"usage"');
+    expect(footer).toContain('"legal"');
   });
 });
 
