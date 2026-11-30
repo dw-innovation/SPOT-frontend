@@ -12,6 +12,7 @@ import { panToPlace } from "@/lib/focus";
 import { candidateOptions } from "@/lib/interface36";
 import { searchBox } from "@/lib/mapBounds";
 import { transformQueryKey } from "@/lib/promptInput";
+import { currentRun, isCurrentRun } from "@/lib/searchControl";
 import useChatStore from "@/stores/useChatStore";
 import useGlobalStore from "@/stores/useGlobalStore";
 import useMapStore from "@/stores/useMapStore";
@@ -50,7 +51,7 @@ const NaturalLanguageTransformationStep = () => {
 
   const { data, error, isSuccess, isError } = useQuery({
     queryKey: transformQueryKey(naturalLanguageSentence),
-    queryFn: () => fetchNLToSpotQueryTransformation(naturalLanguageSentence),
+    queryFn: ({ signal }) => fetchNLToSpotQueryTransformation(naturalLanguageSentence, signal),
     enabled: !!naturalLanguageSentence,
     retry: false,
   });
@@ -87,9 +88,11 @@ const NaturalLanguageTransformationStep = () => {
         return;
       }
 
-      // validate SpotQuery
+      // validate SpotQuery; a search stopped or replaced by a new chat meanwhile is dropped
+      const started = currentRun();
       validateSpotQuery(spotQuery, naturalLanguageSentence)
         .then(() => {
+          if (!isCurrentRun(started)) return;
           clearLastSearch();
           setSpotQuery(spotQuery);
           showWarnings(data.warnings);
@@ -106,6 +109,7 @@ const NaturalLanguageTransformationStep = () => {
           nextStep();
         })
         .catch((validationError) => {
+          if (!isCurrentRun(started)) return;
           const { type, details } = errorReport(validationError);
           setErrorType(type, details);
           setSearchActive(false);

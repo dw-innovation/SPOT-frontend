@@ -30,16 +30,20 @@ const jsonHeaders = (requestId: string) => ({
 export const fetchOSMData = async ({
   spotQuery,
   prompt,
+  signal,
 }: {
   spotQuery: SpotQuery;
   /** The user's sentence, recorded with a server-side error. */
   prompt?: string;
+  /** Aborts the query when the user stops the search. */
+  signal?: AbortSignal;
 }): Promise<any> => {
   const requestId = newRequestId();
   const response = await fetch("/api/queryOSM", {
     method: "POST",
     headers: jsonHeaders(requestId),
     body: JSON.stringify({ spotQuery, prompt }),
+    signal,
   });
   if (!response.ok) {
     throw await readApiError(response, UNKNOWN_ERROR, requestId);
@@ -67,7 +71,8 @@ export const fetchGeocodeApiData = async (
 };
 
 export const fetchNLToSpotQueryTransformation = async (
-  naturalLanguagePrompt: string
+  naturalLanguagePrompt: string,
+  signal?: AbortSignal
 ): Promise<any> => {
   const requestId = newRequestId();
   const response = await fetch("/api/transformSentence", {
@@ -75,6 +80,7 @@ export const fetchNLToSpotQueryTransformation = async (
     headers: jsonHeaders(requestId),
     // The country only reaches the chat API, for the self-harm reply's helplines.
     body: JSON.stringify({ sentence: naturalLanguagePrompt, country: browserCountry() }),
+    signal,
   });
 
   if (!response.ok) {
@@ -89,12 +95,15 @@ export const fetchChatTurn = async ({
   query,
   history,
   searchResult,
+  signal,
 }: {
   message: string;
   query: ChatQuery | null;
   history: ChatMessage[];
   /** What the last search found (CAP-c15); the chat answers questions about it. */
   searchResult?: ChatSearchResult;
+  /** Aborts the turn when the user stops it or starts a new chat. */
+  signal?: AbortSignal;
 }): Promise<ChatTurnResponse> => {
   const requestId = newRequestId();
   const response = await fetch("/api/transformSentence", {
@@ -107,6 +116,7 @@ export const fetchChatTurn = async ({
       country: browserCountry(),
       ...(searchResult ? { searchResult } : {}),
     }),
+    signal,
   });
 
   if (!response.ok) {

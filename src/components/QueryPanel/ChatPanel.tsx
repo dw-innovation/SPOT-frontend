@@ -4,6 +4,14 @@ import React, { KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import AiNote from "@/components/AiNote";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { errorLine } from "@/lib/apiErrors";
 import { fetchChatTurn, sendFlagReport, validateSpotQuery } from "@/lib/apiServices";
@@ -13,6 +21,7 @@ import { panToPlace } from "@/lib/focus";
 import { helpCardFor } from "@/lib/helpCard";
 import { candidateOptions, pickMessage } from "@/lib/interface36";
 import { searchBox } from "@/lib/mapBounds";
+import { chatTurnSignal, currentRun, isCurrentRun, isStopped, startNewChat } from "@/lib/searchControl";
 import { sendSignal } from "@/lib/signals";
 import { trackAction } from "@/lib/utils";
 import useChatStore from "@/stores/useChatStore";
@@ -156,11 +165,7 @@ const ChatPanel = () => {
   const refusal = useChatStore((state) => state.refusal);
   const locked = refusal?.locked === true;
   const setChat = useChatStore((state) => state.setChat);
-  const resetChat = useChatStore((state) => state.reset);
   const setSpotQuery = useSpotQueryStore((state) => state.setSpotQuery);
-  const setNaturaLanguageSentence = useSpotQueryStore(
-    (state) => state.setNaturaLanguageSentence
-  );
   const goToStep = useGlobalStore((state) => state.goToStep);
   const setSearchActive = useGlobalStore((state) => state.setSearchActive);
 
@@ -170,10 +175,15 @@ const ChatPanel = () => {
   const [inputValue, setInputValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const [confirmingNewChat, setConfirmingNewChat] = useState(false);
 
   const { mutate, isPending, variables } = useMutation({
-    mutationFn: fetchChatTurn,
-    onSuccess: async (data, sent) => {
+    // Each turn belongs to the run it started in: once the user stops it or starts a new chat, its answer is
+    // dropped instead of writing the old conversation back (searchControl).
+    onMutate: () => currentRun(),
+    mutationFn: (turn: Parameters<typeof fetchChatTurn>[0]) => fetchChatTurn({ ...turn, signal: chatTurnSignal() }),
+    onSuccess: async (data, sent, started) => {
+      if (!isCurrentRun(started)) return;
       setError(null);
       // CAP-c17: "show me Paris" only moves the map.
       if (data.focus && !data.refusal) void panToPlace(data.focus);
@@ -202,9 +212,10 @@ const ChatPanel = () => {
       try {
         await validateSpotQuery(spotQuery, sent.message);
       } catch (e) {
-        setError(`The new query could not be validated. Try rephrasing. (${errorLine(e)})`);
+        if (isCurrentRun(started)) setError(`The new query could not be validated. Try rephrasing. (${errorLine(e)})`);
         return;
       }
+      if (!isCurrentRun(started)) return;
 
       // The state before this change, for "Undo".
       useChatStore.getState().setPrevious({ history, chatQuery: sent.query, spotQuery: current });
@@ -221,7 +232,14 @@ const ChatPanel = () => {
       );
       setSearchActive(true);
     },
-    onError: (e) => setError(errorLine(e)),
+    onError: (e, sent, started) => {
+      // Stopped with the X: the message goes back into the box, to be changed and sent again.
+      if (isStopped(e)) {
+        setInputValue((value) => value || sent.message);
+        return;
+      }
+      if (started !== undefined && isCurrentRun(started)) setError(errorLine(e));
+    },
   });
 
   useEffect(() => {
@@ -273,10 +291,11 @@ const ChatPanel = () => {
     }
   };
 
+  // "New search" forgets everything: the conversation, the query the next message would be sent with, the
+  // results on the map and any request still running (the user's demo test, 30 Nov 2026).
   const startOver = () => {
-    clearLastSearch();
-    resetChat();
-    setNaturaLanguageSentence("");
+    setConfirmingNewChat(false);
+    startNewChat(queryClient);
   };
 
   return (
@@ -289,11 +308,29 @@ const ChatPanel = () => {
               Undo
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={startOver}>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmingNewChat(true)}>
             New search
           </Button>
         </div>
       </div>
+      <Dialog open={confirmingNewChat} onOpenChange={setConfirmingNewChat}>
+        <DialogContent className="sm:max-w-[425px] z-[20000]">
+          <DialogHeader>
+            <DialogTitle>Start a new search?</DialogTitle>
+            <DialogDescription>
+              This discards the current conversation, the search and its results on the map.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setConfirmingNewChat(false)}>
+              Keep this search
+            </Button>
+            <Button type="button" onClick={startOver}>
+              Discard and start new
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <div className="shrink-0">
         <SearchSummary />
       </div>
