@@ -1,5 +1,8 @@
 import _ from "lodash";
 
+import useChatStore from "@/stores/useChatStore";
+import useMapStore from "@/stores/useMapStore";
+import useResultsStore from "@/stores/useResultsStore";
 import { ChatEntity, ChatQuery, ChatRelation } from "@/types/chatQuery";
 import { SpotQuery } from "@/types/spotQuery";
 
@@ -154,4 +157,15 @@ export const mergeChatTurn = ({
     },
     areaChanged,
   };
+};
+
+/**
+ * DF2: what a new or changed search clears before it runs: the last search's dots and counts, its "no results"
+ * line and the marker of a place the chat showed (DF1). Without it the empty result of the old search stayed on
+ * the screen until the new one came back.
+ */
+export const clearLastSearch = () => {
+  useResultsStore.getState().clearGeoJSON();
+  useChatStore.getState().setNotice(null);
+  useMapStore.getState().setFocusPoint(null);
 };

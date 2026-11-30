@@ -7,7 +7,7 @@ import {
   fetchNLToSpotQueryTransformation,
   validateSpotQuery,
 } from "@/lib/apiServices";
-import { firstAnswerStep } from "@/lib/chat";
+import { clearLastSearch, firstAnswerStep } from "@/lib/chat";
 import { panToPlace } from "@/lib/focus";
 import { candidateOptions } from "@/lib/interface36";
 import { searchBox } from "@/lib/mapBounds";
@@ -76,6 +76,8 @@ const NaturalLanguageTransformationStep = () => {
       // for the next message, which searches once it has something to search. The empty
       // query replaces the last search, so the next message does not refine that one.
       if (step === "chatOnly") {
+        // DF1: a place shown on the map (or a question back) leaves no old search behind either.
+        clearLastSearch();
         setSpotQuery(spotQuery);
         setChat(data.history, data.query, data.refusal, data.model);
         // CAP-c17: "show me Paris" moves the map; SG-G1: close tag candidates become buttons.
@@ -88,6 +90,7 @@ const NaturalLanguageTransformationStep = () => {
       // validate SpotQuery
       validateSpotQuery(spotQuery, naturalLanguageSentence)
         .then(() => {
+          clearLastSearch();
           setSpotQuery(spotQuery);
           showWarnings(data.warnings);
           // Only the chat API returns a history; it starts a new chat.
