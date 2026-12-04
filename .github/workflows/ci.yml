@@ -26,6 +26,20 @@ jobs:
       # problems cannot be introduced without being fixed first.
       - run: pnpm lint
 
+      - run: pnpm test
+
+      # The query API owns the IMR schema; this repository keeps a copy.
+      - uses: actions/checkout@v4
+        with:
+          repository: dw-innovation/kid2-spot-osm-query-api
+          path: query-api
+      # Not --strict yet: the query API's main has no schema file until its pending
+      # branch is merged; the check is skipped (with a note) when the file is missing.
+      # Add --strict back once it is there.
+      - run: pnpm check:imr-schema
+        env:
+          IMR_SCHEMA_SOURCE: ${{ github.workspace }}/query-api/app/schemas/imr.v2.json
+
       - run: pnpm build
         env:
           # Build-time public vars; real values live in the Vercel project.
