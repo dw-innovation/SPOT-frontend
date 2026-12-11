@@ -1,6 +1,7 @@
 import shortUUID from "short-uuid";
 
 import { connectToDatabase, ensureIndexes } from "@/lib/db";
+import { sendToGlitchTip } from "@/lib/glitchtip.server";
 import { ErrorReport } from "@/types/errorReport";
 
 const MAX_STRING = 8_000;
@@ -11,8 +12,9 @@ const clip = (value: unknown): string | undefined => {
   return str.length > MAX_STRING ? `${str.slice(0, MAX_STRING)}…` : str;
 };
 
-// Persist one error document into the `errors` collection.
-// Never throws — error reporting must not break the request that triggered it.
+// Persist one error document into the `errors` collection and send real errors to GlitchTip.
+// The MongoDB copy stays until GlitchTip has proven itself; GlitchTip still gets the error when
+// MongoDB is down. Never throws: error reporting must not break the request that triggered it.
 export const persistErrorReport = async (
   report: Omit<ErrorReport, "id" | "date" | "commit">
 ): Promise<string | undefined> => {
@@ -39,13 +41,15 @@ export const persistErrorReport = async (
     error: { params: { errorType, sessionLink: report.sessionLink } },
   };
 
+  let saved: string | undefined;
   try {
     const db = await connectToDatabase();
     await ensureIndexes(db);
     await db.collection("errors").insertOne(doc);
-    return id;
+    saved = id;
   } catch (e) {
     console.error("persistErrorReport failed:", e, doc);
-    return undefined;
   }
+  await sendToGlitchTip(doc, saved);
+  return saved;
 };

@@ -64,6 +64,7 @@ Copy `.env.example` to `.env.local` and fill it in, or pull the real values with
 | `ENVIRONMENT` | Runtime environment forwarded to the NLP API (`development`, `production`). |
 | `MONGODB_URI` | MongoDB connection string for saved sessions and error reports. |
 | `MONGODB_DBNAME` | MongoDB database name. |
+| `GLITCHTIP_DSN` | DSN of the SPOT project in the self-hosted GlitchTip. Errors (severity `error`) from the server and from `/api/trackError` are sent there; unset = off. Server-side only, never `NEXT_PUBLIC_`. |
 | `MAPTILER_KEY` | MapTiler key used by the `/api/geocode` route. |
 
 ### Authentication
