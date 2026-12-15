@@ -1,3 +1,5 @@
+> **Moved to [dw-innovation/SPOT/frontend](https://github.com/dw-innovation/SPOT/tree/main/frontend).** This code now lives in the SPOT repository, in the folder `frontend`, with its full history. Please open new issues and pull requests there. This repository will be archived.
+
 <img width="1280" height="200" alt="Github-Banner_spot" src="https://github.com/user-attachments/assets/bec5a984-2f1f-44e7-b50d-cc6354d823cd" />
 
 # 🖥️ SPOT Frontend
